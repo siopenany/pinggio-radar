@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pinggio Scan Review"
+  short_description: "Explain a recorded scan and its credit cost"
+  default_prompt: "Use $pinggio-scan-review to explain a saved scan, its delivery status and the credits recorded for it."

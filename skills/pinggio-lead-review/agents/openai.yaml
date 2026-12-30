@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pinggio Lead Review"
+  short_description: "Review saved posts for evidence of buying intent"
+  default_prompt: "Use $pinggio-lead-review to shortlist saved conversations about switching tools. Quote the buyer and link the original."

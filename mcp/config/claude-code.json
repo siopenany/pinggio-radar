@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "pinggio": {
+      "type": "http",
+      "url": "https://pinggio.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${PINGGIO_WORKSPACE_KEY}"
+      }
+    }
+  }
+}

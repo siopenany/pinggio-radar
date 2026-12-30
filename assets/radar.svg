@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="280" viewBox="0 0 1280 280" role="img" aria-labelledby="name description">
+  <title id="name">Pinggio Radar</title>
+  <desc id="description">A lighthouse scans the sea for signals. Open tools for customer discovery.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".25">
+      <stop stop-color="#f1f7f2"/>
+      <stop offset=".52" stop-color="#f7f7ed"/>
+      <stop offset="1" stop-color="#deefec"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#aed5cb"/>
+      <stop offset="1" stop-color="#6fa9a2"/>
+    </linearGradient>
+    <linearGradient id="ray">
+      <stop stop-color="#f7cb7b" stop-opacity="0"/>
+      <stop offset="1" stop-color="#f8b448" stop-opacity=".6"/>
+    </linearGradient>
+    <clipPath id="bounds"><rect width="1280" height="280" rx="20"/></clipPath>
+    <clipPath id="tower"><path d="M988 105h37l13 116h-63z"/></clipPath>
+  </defs>
+  <g clip-path="url(#bounds)">
+    <path fill="url(#sky)" d="M0 0h1280v280H0z"/>
+    <path d="M1007 87 493 6v152Z" fill="url(#ray)"/>
+    <g fill="none" stroke="#ec7144" stroke-width="1.4">
+      <circle cx="1007" cy="87" r="43" opacity=".8"/>
+      <circle cx="1007" cy="87" r="75" opacity=".62"/>
+      <circle cx="1007" cy="87" r="116" opacity=".46"/>
+      <circle cx="1007" cy="87" r="165" opacity=".32"/>
+      <circle cx="1007" cy="87" r="223" opacity=".21"/>
+      <circle cx="1007" cy="87" r="289" opacity=".14"/>
+    </g>
+    <g fill="#ef6536">
+      <circle cx="935" cy="66" r="5"/><circle cx="1119" cy="117" r="4"/>
+      <circle cx="845" cy="118" r="4"/><circle cx="1217" cy="12" r="4"/>
+    </g>
+    <path fill="#c8dfd7" d="m493 242 128-16 68-22 40 10 69-26 37 16 18-2 39 20 60-6 50-18 80-7 52-21 55 9 91-42v140H465z"/>
+    <path fill="#abcfc6" d="m616 245 104-23 26 3 36-10 50 9 38-8 65 11 67-23 76-2 52-15 51 6 54-17 45 2v102H581z"/>
+    <path fill="url(#water)" d="M364 265q90-4 135-15 120-21 223-18h558v48H0v-7z"/>
+    <path fill="#59928d" d="m817 280 35-15 19-19 39-1 23-12 32-6 46-22 45-4 54 11 68 15 50-25 52-12v90z"/>
+    <g fill="none" stroke="#f5fbef" stroke-width="2" stroke-linecap="round" opacity=".8">
+      <path d="M497 269h69m73-18h51m69 4h26m-88 15h83m-57-29h32m46-2h36m-20 26h18m-33-18h12"/>
+    </g>
+    <g fill="#1d4543">
+      <path d="M987 102h39v11h-39z"/>
+      <rect x="989" y="73" width="35" height="28" rx="2"/>
+      <path d="M984 76h45l-22-16z"/>
+      <rect x="1005.5" y="55" width="3" height="9" rx="1.5"/>
+      <rect x="978" y="100" width="57" height="5" rx="1"/>
+      <path fill="none" stroke="#1d4543" stroke-width="2" d="M982 100V90h49v10m-5-10v10m-38-10v10"/>
+    </g>
+    <path fill="#ee6637" d="M989 74h36l-18-12z"/>
+    <path fill="#ffc365" d="M993 79h27v17h-27z"/>
+    <path stroke="#254843" stroke-width="2" d="M999 79v17m15-17v17"/>
+    <circle cx="1007" cy="87" r="6" fill="#fff9c3"/>
+    <g clip-path="url(#tower)">
+      <path fill="#fffcee" d="M970 105h76v120h-76z"/>
+      <path fill="#ed6031" d="M970 134h78v25h-78zm0 52h78v40h-78z"/>
+      <path fill="#274641" d="M970 105h76v8h-76z"/>
+      <path fill="#22413e" opacity=".2" d="M1014 105h30v120h-22z"/>
+      <path stroke="#203f3a" stroke-width="5" d="M1002 118v9m0 14v10m0 16v11"/>
+    </g>
+    <path d="M1030 189h48v32h-48z" fill="#fffcee"/>
+    <path d="m1023 190 29-18 31 18z" fill="#203e39"/>
+    <path d="M1044 197h8v9h-8zm14 2h12v21h-12z" fill="#265950"/>
+    <path d="m812 280 57-19 21-11 24 3 33-27 21-6 24-5 41 4 47-7 52 21 42-1 49-18 57-35v101z" fill="#30685e"/>
+    <path d="m894 280 44-21 12-17 27-7 39-2 21 13 32 6 38-7 41-4 56-24 25 2 51-22v83z" fill="#173f3a"/>
+    <path d="m923 234 37-16 23-6h35l23 5 23-7 23 9-47 2-30-4-40 3z" fill="#d0a460"/>
+    <g fill="none" stroke="#416862" stroke-width="2.6" stroke-linecap="round">
+      <path d="M721 148q8 1 13 7 3-6 11-8m-6 20q7 0 10 4 4-5 9-5m405-84q9-2 16 4 4-7 14-10"/>
+    </g>
+    <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
+      <text x="61" y="131" font-weight="700" font-size="82" letter-spacing="-3.8" fill="#142b2a">Pinggio<tspan fill="#196c5d"> Radar</tspan></text>
+      <text x="66" y="183" font-size="29" font-weight="400" letter-spacing="-.55" fill="#36554e">Open tools for customer discovery</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pinggio-radar"
+version = "0.1.0"
+description = "Read saved Pinggio posts, evidence, scans and usage in Python"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Homepage = "https://pinggio.com/developers"
+Repository = "https://github.com/siopenany/pinggio-radar"
+
+[tool.setuptools]
+packages = ["pinggio_radar"]
+
+[tool.setuptools.package-data]
+pinggio_radar = ["py.typed"]

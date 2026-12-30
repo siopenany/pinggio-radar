@@ -1,0 +1,48 @@
+import { parseArgs } from "node:util";
+import { withRadar } from "./client.mjs";
+
+const {
+  values: { live },
+} = parseArgs({ options: { live: { type: "boolean", default: false } } });
+try {
+  await withRadar(
+    async ({ names, read }) => {
+      console.log(
+        (live ? "Hosted" : "Offline") +
+          " · " +
+          names.length +
+          " read-only tools",
+      );
+      console.log(names.join(" · "));
+      // The online check stops after discovery. Never print workspace records.
+      if (live) return;
+      const {
+        data: [radar],
+      } = await read("list_monitors");
+      const {
+        data: [first],
+      } = await read("list_matches", { monitor: radar.id, limit: 1 });
+      const { data: match } = await read("get_match", { id: first.key });
+      const { data: insights } = await read("get_insights");
+      const { data: run } = await read("get_run", { id: "sample-run-1" });
+      const { data: usage } = await read("get_usage");
+      console.log("Fictional workspace · " + radar.name + " / " + match.title);
+      console.log(
+        insights.total +
+          " posts · example scan " +
+          run.status +
+          " · " +
+          usage.available +
+          " available credits",
+      );
+    },
+    { live },
+  );
+} catch {
+  console.error(
+    live
+      ? "Check your read-only workspace key and connection."
+      : "Local MCP check failed. Run npm ci and npm test.",
+  );
+  process.exitCode = 1;
+}

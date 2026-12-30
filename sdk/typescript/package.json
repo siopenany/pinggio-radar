@@ -1,0 +1,25 @@
+{
+  "name": "@pinggio/radar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typed, read-only access to saved Pinggio workspace results.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}

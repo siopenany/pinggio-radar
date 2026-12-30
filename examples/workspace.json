@@ -1,0 +1,130 @@
+{
+  "monitors": [
+    {
+      "id": "launches",
+      "name": "Release notes",
+      "query": "changelog for developer tools",
+      "sources": [
+        {
+          "platform": "Reddit",
+          "enabled": true
+        },
+        {
+          "platform": "Hacker News",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "docs",
+      "name": "Documentation search",
+      "query": "search for private docs",
+      "sources": [
+        {
+          "platform": "X",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "matches": [
+    {
+      "key": "launches/reddit:41",
+      "monitor": "launches",
+      "platform": "Reddit",
+      "title": "Moving off our changelog tool",
+      "body": "Our renewal is in March. We need a changelog with private updates for beta users. What works for a team of six?",
+      "url": "https://posts.example/reddit/41",
+      "score": 94,
+      "evidence": "We need a changelog with private updates for beta users.",
+      "reason": "They have a renewal date and a specific requirement."
+    },
+    {
+      "key": "launches/hn:72",
+      "monitor": "launches",
+      "platform": "Hacker News",
+      "title": "Can release notes live in Git?",
+      "body": "I want to keep our release notes in Git. Has anyone compared hosted tools that sync from Markdown?",
+      "url": "https://posts.example/hn/72",
+      "score": 81,
+      "evidence": "Has anyone compared hosted tools that sync from Markdown?",
+      "reason": "The author is comparing options but gives no budget or deadline."
+    },
+    {
+      "key": "docs/x:58",
+      "monitor": "docs",
+      "platform": "X",
+      "title": "Search across internal docs",
+      "body": "Looking for a docs search tool that respects team permissions. Any recommendations?",
+      "url": "https://posts.example/x/58",
+      "score": 88,
+      "evidence": "Looking for a docs search tool that respects team permissions.",
+      "reason": "A direct request with an access constraint."
+    },
+    {
+      "key": "launches/reddit:42",
+      "monitor": "launches",
+      "platform": "Reddit",
+      "title": "Fixing a broken changelog link",
+      "body": "Our changelog link breaks on mobile. How do I fix the CSS?",
+      "url": "https://posts.example/reddit/42",
+      "score": 0,
+      "evidence": "How do I fix the CSS?",
+      "reason": "A request for help with an existing page."
+    },
+    {
+      "key": "docs/x:59",
+      "monitor": "docs",
+      "platform": "X",
+      "title": "Comparing documentation search",
+      "url": "https://posts.example/x/59",
+      "previewOnly": true
+    }
+  ],
+  "insights": {
+    "total": 5,
+    "themes": [
+      "Release notes",
+      "Documentation search"
+    ],
+    "painPoints": [
+      "Missing private updates",
+      "Permission-aware search"
+    ],
+    "migrations": [
+      "Changelog renewal"
+    ],
+    "platforms": [
+      "Reddit",
+      "Hacker News",
+      "X"
+    ]
+  },
+  "runs": [
+    {
+      "id": "sample-run-1",
+      "monitor": "launches",
+      "platform": "Reddit",
+      "status": "complete",
+      "ids": [
+        "launches/reddit:41",
+        "launches/reddit:42"
+      ],
+      "cost": 10,
+      "fresh": 2,
+      "at": 1796126400000
+    }
+  ],
+  "usage": {
+    "available": 40,
+    "held": 0,
+    "creditsPerDollar": 100,
+    "ledger": [
+      {
+        "at": 1796126400000,
+        "item": "Example scan",
+        "amount": 10
+      }
+    ]
+  }
+}

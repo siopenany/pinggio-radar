@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pinggio Customer Research"
+  short_description: "Compare customer needs and switching objections"
+  default_prompt: "Use $pinggio-customer-research to group recurring pain points in my saved conversations and cite the evidence."

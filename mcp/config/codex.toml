@@ -1,0 +1,3 @@
+[mcp_servers.pinggio]
+url = "https://pinggio.com/mcp"
+bearer_token_env_var = "PINGGIO_WORKSPACE_KEY"

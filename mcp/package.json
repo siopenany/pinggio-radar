@@ -1,0 +1,17 @@
+{
+  "name": "@pinggio/radar-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Read-only Pinggio MCP client and an offline practice server.",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@pinggio/radar": "file:../sdk/typescript",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.6"
+  }
+}
