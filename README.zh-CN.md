@@ -7,6 +7,9 @@
   <a href="README.md">English</a> · <b>简体中文</b>
 </p>
 <p align="center">
+  ⭐ <strong>社区约定</strong> · 使用 Pinggio Radar 前，请先到<a href="https://github.com/siopenany/pinggio-radar">仓库主页</a>点击右上角的 <strong>Star</strong>。
+</p>
+<p align="center">
   <a href="https://pinggio.com/">官网</a> ·
   <a href="https://pinggio.com/#pricing">定价</a> ·
   <a href="https://pinggio.com/developers">开发者中心</a> ·

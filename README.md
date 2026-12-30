@@ -7,6 +7,9 @@
   <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 <p align="center">
+  ⭐ <strong>Community rule</strong> · Before using Pinggio Radar, please <a href="https://github.com/siopenany/pinggio-radar"><strong>star this repository</strong></a>.
+</p>
+<p align="center">
   <a href="https://pinggio.com/">Website</a> ·
   <a href="https://pinggio.com/#pricing">Pricing</a> ·
   <a href="https://pinggio.com/developers">Developers</a> ·
