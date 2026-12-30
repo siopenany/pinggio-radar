@@ -1,7 +1,7 @@
 {
   "monitors": [
     {
-      "id": "launches",
+      "id": "7085fc01-5c27-4604-ad4f-b8d51b8694af",
       "name": "Release notes",
       "query": "changelog for developer tools",
       "sources": [
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "id": "docs",
+      "id": "4ef62e68-dc28-46ae-81aa-f4bf607a8762",
       "name": "Documentation search",
       "query": "search for private docs",
       "sources": [
@@ -30,7 +30,7 @@
   "matches": [
     {
       "key": "launches/reddit:41",
-      "monitor": "launches",
+      "monitor": "7085fc01-5c27-4604-ad4f-b8d51b8694af",
       "platform": "Reddit",
       "title": "Moving off our changelog tool",
       "body": "Our renewal is in March. We need a changelog with private updates for beta users. What works for a team of six?",
@@ -41,7 +41,7 @@
     },
     {
       "key": "launches/hn:72",
-      "monitor": "launches",
+      "monitor": "7085fc01-5c27-4604-ad4f-b8d51b8694af",
       "platform": "Hacker News",
       "title": "Can release notes live in Git?",
       "body": "I want to keep our release notes in Git. Has anyone compared hosted tools that sync from Markdown?",
@@ -52,7 +52,7 @@
     },
     {
       "key": "docs/x:58",
-      "monitor": "docs",
+      "monitor": "4ef62e68-dc28-46ae-81aa-f4bf607a8762",
       "platform": "X",
       "title": "Search across internal docs",
       "body": "Looking for a docs search tool that respects team permissions. Any recommendations?",
@@ -63,7 +63,7 @@
     },
     {
       "key": "launches/reddit:42",
-      "monitor": "launches",
+      "monitor": "7085fc01-5c27-4604-ad4f-b8d51b8694af",
       "platform": "Reddit",
       "title": "Fixing a broken changelog link",
       "body": "Our changelog link breaks on mobile. How do I fix the CSS?",
@@ -74,7 +74,7 @@
     },
     {
       "key": "docs/x:59",
-      "monitor": "docs",
+      "monitor": "4ef62e68-dc28-46ae-81aa-f4bf607a8762",
       "platform": "X",
       "title": "Comparing documentation search",
       "url": "https://posts.example/x/59",
@@ -103,7 +103,7 @@
   "runs": [
     {
       "id": "sample-run-1",
-      "monitor": "launches",
+      "monitor": "7085fc01-5c27-4604-ad4f-b8d51b8694af",
       "platform": "Reddit",
       "status": "complete",
       "ids": [
@@ -114,6 +114,16 @@
       "fresh": 2,
       "at": 1796126400000
     }
+  ],
+  "balance": {
+    "available": 40,
+    "held": 0,
+    "prices": { "analyze_post": 8, "draft_reply": 5 }
+  },
+  "estimates": [
+    { "monitor_id": "7085fc01-5c27-4604-ad4f-b8d51b8694af", "platform": "Reddit", "version": 1, "fund": "paid", "max_credits": 10 },
+    { "monitor_id": "7085fc01-5c27-4604-ad4f-b8d51b8694af", "platform": "Hacker News", "version": 1, "fund": "paid", "max_credits": 10 },
+    { "monitor_id": "4ef62e68-dc28-46ae-81aa-f4bf607a8762", "platform": "X", "version": 1, "fund": "paid", "max_credits": 10 }
   ],
   "usage": {
     "available": 40,

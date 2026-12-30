@@ -1,4 +1,4 @@
-"""A read-only Pinggio client using the Python standard library."""
+"""A Pinggio client using the Python standard library. Read-only by default."""
 
 import json
 import math
@@ -10,7 +10,19 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-__all__ = ["Insights", "Match", "Pinggio", "PinggioError", "Radar", "Run", "Usage"]
+__all__ = [
+    "Balance",
+    "Insights",
+    "Match",
+    "Operation",
+    "Pinggio",
+    "PinggioError",
+    "Prices",
+    "Radar",
+    "Run",
+    "ScanQuote",
+    "Usage",
+]
 
 
 class Source(TypedDict):
@@ -69,6 +81,38 @@ class Usage(TypedDict):
     signupCredits: NotRequired[float]
 
 
+class Prices(TypedDict):
+    analyze_post: float
+    draft_reply: float
+
+
+class Balance(TypedDict):
+    available: float
+    held: float
+    prices: Prices
+
+
+class ScanQuote(TypedDict):
+    monitor_id: str
+    platform: str
+    version: int
+    fund: Literal["free", "paid", "local"]
+    max_credits: float | None
+
+
+class Operation(TypedDict):
+    operation_id: str
+    action: Literal["create_radar", "run_scan", "analyze_post", "draft_reply"]
+    status: Literal["pending", "complete", "failed", "review", "expired"]
+    credits: NotRequired[float]
+    monitor_id: NotRequired[str]
+    run_id: NotRequired[str]
+    post_key: NotRequired[str]
+    draft: NotRequired[str]
+    reused: NotRequired[bool]
+    match: NotRequired[Match]
+
+
 class Insights(TypedDict):
     total: int
     themes: list[object]
@@ -80,14 +124,19 @@ class Insights(TypedDict):
 
 
 class PinggioError(Exception):
-    """A workspace read failed. Messages omit request headers and response bodies."""
+    """A workspace request failed. Messages omit request headers and response bodies."""
 
     def __init__(
-        self, message: str, status: int | None = None, retry_after: str | None = None
+        self,
+        message: str,
+        status: int | None = None,
+        retry_after: str | None = None,
+        operation_id: str | None = None,
     ):
         super().__init__(message)
         self.status = status
         self.retry_after = retry_after
+        self.operation_id = operation_id
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -108,31 +157,46 @@ def _segment(value: str) -> str:
     return quote(_field(value), safe="")
 
 
+def _uuid(value: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+        value,
+        re.IGNORECASE,
+    ):
+        raise ValueError("A saved UUID is required")
+    return value.lower()
+
+
 class Pinggio:
-    """Read existing records using a Pinggio workspace key. Timeout is in seconds."""
+    """Read by default. Radar actions require explicit opt-in. Timeout is in seconds."""
 
-    __slots__ = ("__key", "__opener", "__timeout")
+    __slots__ = ("__allow_actions", "__key", "__opener", "__timeout")
 
-    def __init__(self, workspace_key: str, *, timeout: float = 30):
+    def __init__(
+        self, workspace_key: str, *, timeout: float = 30, allow_actions: bool = False
+    ):
         if not isinstance(workspace_key, str) or not re.fullmatch(
             r"[\x21-\x7e]+", workspace_key
         ):
             raise ValueError("Provide a Pinggio workspace key without whitespace")
         if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive number")
+        if not isinstance(allow_actions, bool):
+            raise TypeError("allow_actions must be a boolean")
+        self.__allow_actions = allow_actions
         self.__key = workspace_key
         self.__timeout = timeout
         self.__opener = build_opener(_NoRedirect())
 
     @classmethod
-    def from_env(cls, *, timeout: float = 30) -> Self:
+    def from_env(cls, *, timeout: float = 30, allow_actions: bool = False) -> Self:
         key = os.environ.get("PINGGIO_WORKSPACE_KEY")
         if not key:
             raise ValueError("Set PINGGIO_WORKSPACE_KEY before reading a workspace")
-        return cls(key, timeout=timeout)
+        return cls(key, timeout=timeout, allow_actions=allow_actions)
 
     def list_monitors(self) -> list[Radar]:
-        return cast(list[Radar], self.__get("monitors", many=True))
+        return cast(list[Radar], self.__request("monitors", many=True))
 
     def list_matches(
         self, *, monitor: str | None = None, platform: str | None = None
@@ -140,29 +204,190 @@ class Pinggio:
         values = {"monitor": monitor, "platform": platform}
         query = urlencode({k: _field(v) for k, v in values.items() if v is not None})
         path = "matches" + ("?" + query if query else "")
-        return cast(list[Match], self.__get(path, many=True))
+        return cast(list[Match], self.__request(path, many=True))
 
     def get_match(self, key: str) -> Match:
-        return cast(Match, self.__get("matches/" + _segment(key)))
+        return cast(Match, self.__request("matches/" + _segment(key)))
 
     def get_insights(self) -> Insights:
-        return cast(Insights, self.__get("insights"))
+        return cast(Insights, self.__request("insights"))
 
     def list_runs(self) -> list[Run]:
-        return cast(list[Run], self.__get("runs", many=True))
+        return cast(list[Run], self.__request("runs", many=True))
 
     def get_run(self, run_id: str) -> Run:
-        return cast(Run, self.__get("runs/" + _segment(run_id)))
+        return cast(Run, self.__request("runs/" + _segment(run_id)))
 
     def get_usage(self) -> Usage:
-        return cast(Usage, self.__get("usage"))
+        return cast(Usage, self.__request("usage"))
 
-    def __get(self, path: str, *, many: bool = False) -> object:
+    @property
+    def actions_enabled(self) -> bool:
+        return self.__allow_actions
+
+    def get_balance(self) -> Balance:
+        return cast(Balance, self.__request("balance"))
+
+    def estimate_scan(self, monitor_id: str, platform: str) -> ScanQuote:
+        query = urlencode(
+            {"monitor_id": _uuid(monitor_id), "platform": _field(platform)}
+        )
+        return cast(ScanQuote, self.__request("quotes?" + query))
+
+    def get_operation(self, operation_id: str) -> Operation:
+        saved = _uuid(operation_id)
+        result = cast(Operation, self.__request("operations/" + saved))
+        if result.get("operation_id") != saved or not result.get("status"):
+            raise PinggioError("Unexpected Pinggio receipt", operation_id=saved)
+        return result
+
+    def create_radar(
+        self,
+        *,
+        name: str,
+        query: str,
+        platforms: list[str],
+        idempotency_key: str,
+        goal: str = "Find buyers",
+        exclude: str = "",
+        language: str = "Any",
+    ) -> Operation:
+        """Save a paused radar with no initial scan or schedule."""
+        return self.__submit(
+            "monitors",
+            idempotency_key,
+            {
+                "name": name,
+                "query": query,
+                "platforms": platforms,
+                "goal": goal,
+                "exclude": exclude,
+                "language": language,
+            },
+        )
+
+    def run_scan(
+        self,
+        *,
+        monitor_id: str,
+        platform: str,
+        version: int,
+        fund: str,
+        max_credits: float | None,
+        confirm: Literal[True],
+        idempotency_key: str,
+    ) -> Operation:
+        """Submit one approved quote. Poll get_operation with the original UUID."""
+        return self.__submit(
+            "checks",
+            idempotency_key,
+            {
+                "monitor_id": monitor_id,
+                "platform": platform,
+                "version": version,
+                "fund": fund,
+                "max_credits": max_credits,
+                "confirm": confirm,
+            },
+        )
+
+    def analyze_post(
+        self,
+        *,
+        id: str,
+        max_credits: float,
+        confirm: Literal[True],
+        idempotency_key: str,
+    ) -> Operation:
+        return self.__submit(
+            "analyses",
+            idempotency_key,
+            {"id": id, "max_credits": max_credits, "confirm": confirm},
+        )
+
+    def draft_reply(
+        self,
+        *,
+        id: str,
+        max_credits: float,
+        confirm: Literal[True],
+        idempotency_key: str,
+        tone: str = "Friendly",
+        length: str = "Medium",
+    ) -> Operation:
+        """Request a private draft. Never publishes a reply."""
+        return self.__submit(
+            "replies",
+            idempotency_key,
+            {
+                "id": id,
+                "max_credits": max_credits,
+                "confirm": confirm,
+                "tone": tone,
+                "length": length,
+            },
+        )
+
+    def __submit(
+        self, path: str, operation_id: str, body: dict[str, object]
+    ) -> Operation:
+        if not self.__allow_actions:
+            raise ValueError("Radar actions disabled. Set allow_actions explicitly.")
+        operation_id = _uuid(operation_id)
+        if path != "monitors":
+            price = body.get("max_credits")
+            if (
+                body.get("confirm") is not True
+                or isinstance(price, bool)
+                or not isinstance(price, (float, int))
+                or not 0 <= price <= 100000
+                or not float(price * 2).is_integer()
+            ):
+                raise ValueError("Confirm the exact credit amount before submitting.")
+        try:
+            result = cast(
+                Operation, self.__request(path, operation_id=operation_id, body=body)
+            )
+            expected = {
+                "monitors": "create_radar",
+                "checks": "run_scan",
+                "analyses": "analyze_post",
+                "replies": "draft_reply",
+            }[path]
+            if (
+                result.get("operation_id") != operation_id
+                or result.get("action") != expected
+                or not result.get("status")
+            ):
+                raise PinggioError("Unexpected Pinggio receipt")
+            return result
+        except PinggioError as exc:
+            raise PinggioError(
+                f"{exc}. Check the original operation ID before taking any further action.",
+                exc.status,
+                exc.retry_after,
+                operation_id,
+            ) from None
+
+    def __request(
+        self,
+        path: str,
+        *,
+        many: bool = False,
+        operation_id: str | None = None,
+        body: dict[str, object] | None = None,
+    ) -> object:
         request = Request(
             "https://pinggio.com/v1/" + path,
-            method="GET",
+            method="POST" if operation_id else "GET",
+            data=json.dumps(body, allow_nan=False).encode("utf-8")
+            if operation_id
+            else None,
             headers={"Accept": "application/json", "Cache-Control": "no-store"},
         )
+        if operation_id:
+            request.add_unredirected_header("Content-Type", "application/json")
+            request.add_unredirected_header("Idempotency-Key", operation_id)
         request.add_unredirected_header("Authorization", "Bearer " + self.__key)
         status: int | None = None
         try:

@@ -16,7 +16,7 @@ The workspace can now import `@pinggio/radar`. To use the SDK in another project
 ```sh
 npm pack --workspace @pinggio/radar
 # From your app directory, point npm at the tarball you just created.
-npm install /path/to/pinggio-radar/pinggio-radar-0.1.0.tgz
+npm install /path/to/pinggio-radar/pinggio-radar-0.2.0.tgz
 ```
 
 ## Read saved results
@@ -37,7 +37,7 @@ try {
 }
 ```
 
-Each method resolves to the `data` value in the [REST response](https://pinggio.com/openapi.json). Optional fields stay absent when unavailable. A score of `0` is a recorded score.
+These reads resolve to the `data` value in the [REST response](https://pinggio.com/openapi.json). Optional fields stay absent when unavailable. A score of `0` is a recorded score.
 
 | Method | Resolves to |
 | --- | --- |
@@ -48,9 +48,60 @@ Each method resolves to the `data` value in the [REST response](https://pinggio.
 | `listRuns()` | `Run[]` |
 | `getRun(id)` | `Run` |
 | `getUsage()` | `Usage` |
+| `getBalance()` | `Balance` |
+| `estimateScan(monitorId, platform)` | `ScanQuote` |
+| `getOperation(uuid)` | `Operation` for the issuing key |
 
 Use the radar's `id` for `monitor` and the post's `key` for `getMatch`. Pass identifiers unchanged. The client encodes them once.
 
 For a key supplied at runtime use `new Pinggio(workspaceKey, { timeoutMs: 30_000 })`. The timeout includes reading the response. There are no automatic retries or redirects. `PinggioError.status` and `.retryAfter` are set when available. Invalid local inputs raise `TypeError` or `RangeError`.
+
+## Quote without spending
+
+`getBalance()` returns `available`, `held` and the current `prices.analyze_post` and `prices.draft_reply`. Held credits are already excluded from the available amount. Use `estimateScan(radar.id, platform)` to get a `ScanQuote`. A quote reserves nothing. If `max_credits` is null, choose an available platform instead of guessing a price.
+
+## Optional Radar actions
+
+In [API Keys & MCP](https://pinggio.com/#integrations), enable **Allow Radar actions through REST and MCP** when creating or rotating the key. Set a daily limit. Existing read-only and REST scan keys do not gain action access. Only enable writes in a trusted process.
+
+| Method | Fields in addition to `idempotency_key` | Effect |
+| --- | --- | --- |
+| `createRadar` | `name`, `query`, `platforms`, optional `goal`, `exclude`, `language` | Save a paused radar for free. Read `monitor_id` from the receipt. |
+| `runScan` | Full quote and `confirm: true` | Check one platform once. No recurring schedule. |
+| `analyzePost` | Saved post `id` from `match.key`, exact `max_credits`, `confirm: true` | Score the saved text or reuse the existing analysis at no extra cost. |
+| `draftReply` | Same approval fields at the draft price, optional `tone` and `length` | Generate one private draft. Existing drafts are protected. |
+
+The following functions do nothing until called. Generate a UUID with `crypto.randomUUID()` and persist it with the intended action **before** sending. Use different UUIDs for saving a radar and scanning it. Show the user the exact quote and bind approval to that target and amount. Your app supplies the confirmation UI.
+
+```ts
+import { Pinggio, type ScanQuote } from "@pinggio/radar";
+
+export async function savePaused(savedId: string) {
+  const client = Pinggio.fromEnv({ allowActions: true });
+  return client.createRadar({
+    name: "Changelog buyers",
+    query: "looking for a changelog tool",
+    platforms: ["Reddit"],
+    idempotency_key: savedId,
+  });
+}
+
+export async function scanOnce(
+  savedId: string,
+  quote: ScanQuote,
+  askUser: (quote: Readonly<ScanQuote>) => Promise<boolean>,
+) {
+  const snapshot = Object.freeze({ ...quote });
+  if (snapshot.max_credits === null || (await askUser(snapshot)) !== true) return;
+  const client = Pinggio.fromEnv({ allowActions: true });
+  return client.runScan({ ...snapshot, idempotency_key: savedId, confirm: true });
+}
+```
+
+## Read the original receipt
+
+Every write returns an `Operation`. Use `getOperation(savedId)` with the issuing key to read it again for free. A successful scan includes `run_id` for `getRun`. A completed analysis can include `match`, and a completed draft can include `draft`. The receipt’s `credits` reports the settled charge when known.
+
+If an action times out, `PinggioError.operationId` retains the original UUID. For `pending`, check that same ID later. For an unclear outcome, `review`, `failed`, `expired`, HTTP 409 or a missing receipt, inspect the workspace before any further action. Never create a second order to check a first one. After a rate limit, honor `retryAfter` for the next read.
 
 Try the [brief example](https://github.com/siopenany/pinggio-radar/blob/main/examples/brief.mjs) offline with `npm run demo`.

@@ -27,7 +27,7 @@ test("filters recognize an empty result and a zero score", () => {
   const reddit = run(
     "examples/brief.mjs",
     "--monitor",
-    "launches",
+    "7085fc01-5c27-4604-ad4f-b8d51b8694af",
     "--platform",
     "Reddit",
   );
@@ -36,7 +36,7 @@ test("filters recognize an empty result and a zero score", () => {
   const empty = run(
     "examples/brief.mjs",
     "--monitor",
-    "docs",
+    "4ef62e68-dc28-46ae-81aa-f4bf607a8762",
     "--platform",
     "Reddit",
   );

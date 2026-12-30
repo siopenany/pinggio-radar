@@ -14,13 +14,13 @@ const data = load("../examples/workspace.json");
 const expected = manifest.tools.map((t) => t.name).sort();
 delete process.env.PINGGIO_WORKSPACE_KEY;
 
-test("offline stdio serves all six read-only tools from the sample", async (t) => {
+test("offline stdio serves all eight read-only tools from the sample", async (t) => {
   process.env.PINGGIO_WORKSPACE_KEY = "offline-is-the-default";
   const f = t.mock.method(globalThis, "fetch", async () => {
     throw new Error("Unexpected network");
   });
   await withRadar(async ({ names, read }) => {
-    assert.equal(names.length, 6);
+    assert.equal(names.length, 8);
     assert.deepEqual([...names].sort(), expected);
     assert.ok(
       manifest.readOnly &&
@@ -42,8 +42,12 @@ test("offline stdio serves all six read-only tools from the sample", async (t) =
     assert.equal(last.data[0].score, 0);
     assert.equal(last.nextOffset, undefined);
     assert.equal(
-      (await read("list_matches", { monitor: "docs", platform: "Reddit" }))
-        .total,
+      (
+        await read("list_matches", {
+          monitor: data.monitors[1].id,
+          platform: "Reddit",
+        })
+      ).total,
       0,
     );
     assert.deepEqual(
@@ -55,6 +59,16 @@ test("offline stdio serves all six read-only tools from the sample", async (t) =
       data.runs[0],
     );
     assert.deepEqual((await read("get_usage")).data, data.usage);
+    assert.deepEqual((await read("get_balance")).data, data.balance);
+    assert.deepEqual(
+      (
+        await read("estimate_scan", {
+          monitor_id: data.monitors[0].id,
+          platform: "Reddit",
+        })
+      ).data,
+      data.estimates[0],
+    );
     assert.deepEqual((await read("get_insights")).data, data.insights);
   });
   delete process.env.PINGGIO_WORKSPACE_KEY;
@@ -128,7 +142,9 @@ test("Streamable HTTP stays on the published URL, with an in-memory MCP handler"
   await withRadar(
     async ({ read }) => {
       assert.deepEqual(requests, ["server/discover", "tools/list"]);
-      const result = await read("list_matches", { monitor: "docs" });
+      const result = await read("list_matches", {
+        monitor: data.monitors[1].id,
+      });
       assert.equal(result.total, 2);
     },
     { live: true },

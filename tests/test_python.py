@@ -9,6 +9,7 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
+from uuid import uuid4
 
 from pinggio_radar import Pinggio, PinggioError
 
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = json.loads((ROOT / "examples/workspace.json").read_text(encoding="utf8"))
 SPEC = json.loads((ROOT / "spec/openapi.json").read_text(encoding="utf8"))
 FAKE = "offline-only-credential"
+ORDER = "35182ca9-f982-46c3-b122-7e9107217f36"
 
 
 class Reply(io.BytesIO):
@@ -50,6 +52,23 @@ class ClientTests(unittest.TestCase):
             ("list_runs", self.api.list_runs, DATA["runs"], "runs"),
             ("get_run", lambda: self.api.get_run("r/2"), DATA["runs"][0], "runs/r%2F2"),
             ("get_usage", self.api.get_usage, DATA["usage"], "usage"),
+            ("get_balance", self.api.get_balance, DATA["balance"], "balance"),
+            (
+                "estimate_scan",
+                lambda: self.api.estimate_scan(
+                    DATA["monitors"][0]["id"], "Hacker News"
+                ),
+                DATA["estimates"][1],
+                "quotes?monitor_id="
+                + DATA["monitors"][0]["id"]
+                + "&platform=Hacker+News",
+            ),
+            (
+                "get_operation",
+                lambda: self.api.get_operation(ORDER),
+                {"operation_id": ORDER, "status": "pending"},
+                "operations/" + ORDER,
+            ),
         ]
         documented = {x["get"]["operationId"] for x in SPEC["paths"].values()}
         self.assertEqual(documented, {x[0] for x in cases})
@@ -73,6 +92,138 @@ class ClientTests(unittest.TestCase):
                     )
                 )
         self.assertEqual(self.fetch.call_count, len(cases))
+
+    def test_authorized_actions(self):
+        api = Pinggio(FAKE, allow_actions=True)
+        quote = DATA["estimates"][0]
+        cases = [
+            (
+                "monitors",
+                "create_radar",
+                {"name": "Releases", "query": "团队更新", "platforms": ["Reddit"]},
+            ),
+            ("checks", "run_scan", {**quote, "confirm": True}),
+            (
+                "analyses",
+                "analyze_post",
+                {"id": DATA["matches"][-1]["key"], "max_credits": 8, "confirm": True},
+            ),
+            (
+                "replies",
+                "draft_reply",
+                {
+                    "id": DATA["matches"][0]["key"],
+                    "max_credits": 5,
+                    "confirm": True,
+                    "tone": "Technical",
+                    "length": "Short",
+                },
+            ),
+        ]
+        for path, method, args in cases:
+            with self.subTest(path=path):
+                order_id = str(uuid4())
+                self.fetch.reset_mock()
+                with self.assertRaisesRegex(ValueError, "disabled"):
+                    getattr(self.api, method)(**args, idempotency_key=order_id)
+                with self.assertRaisesRegex(ValueError, "UUID"):
+                    getattr(api, method)(**args, idempotency_key="not-a-uuid")
+                if path != "monitors":
+                    for extras in [
+                        {"confirm": False},
+                        {"confirm": 1},
+                        {"max_credits": None},
+                        {"max_credits": -1},
+                        {"max_credits": 100001},
+                        {"max_credits": 0.25},
+                        {"max_credits": float("nan")},
+                        {"max_credits": "5"},
+                    ]:
+                        with self.assertRaisesRegex(ValueError, "Confirm"):
+                            getattr(api, method)(
+                                **{**args, **extras}, idempotency_key=order_id
+                            )
+                self.fetch.assert_not_called()
+                result = {
+                    "operation_id": order_id,
+                    "action": method,
+                    "status": "pending",
+                }
+                self.fetch.return_value = Reply(json.dumps({"data": result}).encode())
+                self.fetch.return_value.status = 202
+                self.assertEqual(
+                    getattr(api, method)(**args, idempotency_key=order_id), result
+                )
+                self.fetch.assert_called_once()
+                _, req = self.fetch.call_args.args
+                self.assertEqual(req.full_url, "https://pinggio.com/v1/" + path)
+                self.assertEqual(req.get_header("Idempotency-key"), order_id)
+                self.assertEqual(req.get_method(), "POST")
+                self.assertEqual(req.get_header("Authorization"), "Bearer " + FAKE)
+                self.assertNotIn("Authorization", req.headers)
+                self.assertEqual(
+                    json.loads(req.data),
+                    {
+                        **args,
+                        **(
+                            {"goal": "Find buyers", "exclude": "", "language": "Any"}
+                            if path == "monitors"
+                            else {}
+                        ),
+                    },
+                )
+
+    def test_action_outcome_unknown(self):
+        with self.assertRaises(TypeError):
+            Pinggio(FAKE, allow_actions="false")
+        with patch.dict(os.environ, PINGGIO_WORKSPACE_KEY=FAKE):
+            api = Pinggio.from_env(allow_actions=True)
+            self.assertTrue(api.actions_enabled)
+            self.assertFalse(Pinggio.from_env().actions_enabled)
+        for error in [
+            TimeoutError(FAKE),
+            HTTPError("https://pinggio.com", 503, FAKE, Message(), None),
+            Reply(b"invalid"),
+        ]:
+            self.fetch.reset_mock()
+            self.fetch.side_effect = [error]
+            with self.assertRaises(PinggioError) as exc:
+                api.run_scan(
+                    **DATA["estimates"][0], confirm=True, idempotency_key=ORDER
+                )
+            self.assertEqual(exc.exception.operation_id, ORDER)
+            self.assertNotIn(FAKE, str(exc.exception))
+            self.fetch.assert_called_once()
+        self.fetch.side_effect = None
+        self.fetch.return_value = Reply(
+            json.dumps({"data": {"operation_id": ORDER, "status": "complete"}}).encode()
+        )
+        self.assertEqual(api.get_operation(ORDER)["status"], "complete")
+        self.assertEqual(self.fetch.call_args.args[1].get_method(), "GET")
+
+    def test_swapped_receipt_never_resubmits(self):
+        api = Pinggio(FAKE, allow_actions=True)
+        self.fetch.side_effect = [
+            Reply(json.dumps({"data": data}).encode())
+            for data in [
+                {"operation_id": ORDER, "action": "draft_reply", "status": "complete"},
+                {
+                    "operation_id": str(uuid4()),
+                    "action": "run_scan",
+                    "status": "pending",
+                },
+            ]
+        ]
+        with self.assertRaises(PinggioError) as mismatch:
+            api.run_scan(**DATA["estimates"][0], confirm=True, idempotency_key=ORDER)
+        self.assertEqual(mismatch.exception.operation_id, ORDER)
+        with self.assertRaises(PinggioError) as mismatch:
+            api.get_operation(ORDER.upper())
+        self.assertEqual(mismatch.exception.operation_id, ORDER)
+        self.assertEqual(
+            [c.args[1].get_method() for c in self.fetch.call_args_list],
+            ["POST", "GET"],
+        )
 
     def test_keys_and_ids(self):
         self.assertNotIn(FAKE, repr(self.api))

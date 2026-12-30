@@ -1,8 +1,8 @@
 {
   "name": "@pinggio/radar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Typed, read-only access to saved Pinggio workspace results.",
+  "description": "Typed Pinggio client with read-only defaults and opt-in Radar actions.",
   "license": "MIT",
   "type": "module",
   "engines": {

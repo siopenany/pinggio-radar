@@ -40,9 +40,60 @@ The methods return the value of `data` in the [REST response](https://pinggio.co
 | `list_runs()` | Recorded scans |
 | `get_run(run_id)` | One recorded scan and its cost |
 | `get_usage()` | Available credits, holds and ledger |
+| `get_balance()` | Available credits, holds and AI prices |
+| `estimate_scan(monitor_id, platform)` | One exact scan quote |
+| `get_operation(saved_id)` | The issuing key's action receipt |
 
 Use the radar's `id` as `monitor` and the post's `key` as the argument to `get_match`. Pass identifiers unchanged. The SDK encodes them once.
 
 For a key supplied at runtime use `Pinggio(workspace_key, timeout=30)`. The timeout is in seconds for blocking network operations. There are no automatic retries or redirects. `PinggioError.status` and `.retry_after` are present when available. Configuration errors raise `ValueError`.
 
-The client only reads stored data. The [CSV example](https://github.com/siopenany/pinggio-radar/blob/main/examples/export_matches.py) demonstrates filtering and spreadsheet-safe text handling. Review private exports before sharing.
+## Quote without spending
+
+`get_balance()` returns spendable `available`, `held` and current AI prices under `prices["analyze_post"]` and `prices["draft_reply"]`. Use `estimate_scan(radar["id"], platform)` to quote one saved radar and platform. Quoting holds no credits. A `None` price means there is no usable quote.
+
+## Optional Radar actions
+
+Create or rotate a key with **Allow Radar actions through REST and MCP** in [API Keys & MCP](https://pinggio.com/#integrations). Set a daily credit limit. Existing read-only and REST scan keys keep their original permissions. The Python client requires separate opt-in with `allow_actions=True`.
+
+| Method | Keyword arguments besides `idempotency_key` | Effect |
+| --- | --- | --- |
+| `create_radar` | `name`, `query`, `platforms`, optional `goal`, `exclude`, `language` | Save a paused radar for free. Read `monitor_id` from the receipt. |
+| `run_scan` | Unpack the full quote and pass `confirm=True` | Check one platform once without scheduling repeats. |
+| `analyze_post` | `id=post["key"]`, exact `max_credits`, `confirm=True` | Analyze saved text or reuse an existing analysis for free. |
+| `draft_reply` | Same approval fields at the draft price, optional `tone` and `length` | Generate a private draft without posting or overwriting a saved draft. |
+
+These functions are examples only. Your app obtains user approval and saves a fresh `str(uuid.uuid4())` for each new intent before submission. Keep the quote with the saved UUID. A radar and its scan are two different actions.
+
+```python
+from collections.abc import Callable
+from pinggio_radar import Operation, Pinggio, ScanQuote
+
+
+def save_paused(saved_id: str) -> Operation:
+    return Pinggio.from_env(allow_actions=True).create_radar(
+        idempotency_key=saved_id,
+        name="Changelog buyers",
+        query="looking for a changelog tool",
+        platforms=["Reddit"],
+    )
+
+
+def scan_once(
+    saved_id: str, quote: ScanQuote, ask_user: Callable[[ScanQuote], bool]
+) -> Operation | None:
+    snapshot = quote.copy()
+    if snapshot["max_credits"] is None or ask_user(snapshot.copy()) is not True:
+        return None
+    return Pinggio.from_env(allow_actions=True).run_scan(
+        **snapshot, idempotency_key=saved_id, confirm=True
+    )
+```
+
+## Read the original receipt
+
+Use `get_operation(saved_id)` with the issuing key. A completed scan supplies `run_id` for `get_run`. Completed AI work can return `match` or `draft`. Look for `credits` on the receipt for the actual debit.
+
+After an uncertain submit, `PinggioError.operation_id` retains the UUID. Read the same operation while `pending` and respect `retry_after` when rate-limited. If the result is missing, in `review`, `failed`, `expired` or conflicting, inspect the workspace. Never create a second order to check the first.
+
+The [CSV example](https://github.com/siopenany/pinggio-radar/blob/main/examples/export_matches.py) demonstrates filtering and spreadsheet-safe text handling. Review private exports before sharing.

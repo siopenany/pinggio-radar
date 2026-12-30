@@ -16,7 +16,7 @@
 
 [Pinggio](https://pinggio.com/) is an AI-powered customer discovery platform. It helps founders and growth teams find potential customers in public conversations on Reddit, X, Hacker News and more. Look for people asking for recommendations, comparing tools or considering a switch.
 
-**Pinggio Radar is the open-source toolkit for Pinggio.** Bring saved conversations into your app, export them for research or ask an AI assistant to shortlist potential customers. Check each recommendation against the author's own words and the original post.
+**Pinggio Radar is the open-source toolkit for Pinggio.** Read conversations in your own app or let an AI assistant shortlist potential customers. With your approval, it can scan a platform, analyze a post and prepare a private reply. Check each recommendation against the author's own words and the original post.
 
 ## Find customers with Pinggio
 
@@ -52,7 +52,7 @@ The brief shows both posts with their saved scores, supporting quotes and fictio
 ## Connect your workspace
 
 1. Sign in to Pinggio with an email code, GitHub or Google. Select [**API Keys & MCP**](https://pinggio.com/#integrations) in the workspace sidebar.
-2. In the **Pinggio API key** panel at the top, choose **Create key**. Leave scan access off. If you already saved a key for this workspace, reuse it.
+2. In the **Pinggio API key** panel at the top, choose **Create key**. Leave both optional permissions off for read-only access. Reuse an existing read-only key if you have one.
 3. Choose **Copy key** before leaving the page. Store it in a secret manager and pass it to your client as `PINGGIO_WORKSPACE_KEY`. Keep it out of source code and chat.
 4. For MCP, open the [**MCP** tab](https://pinggio.com/#integrations/mcp) and choose **Test connection**. This checks read access without starting a scan.
 
@@ -60,10 +60,10 @@ Each workspace has one active key, shared by REST and MCP. Keys expire after 90 
 
 | Integration | What you can do |
 | --- | --- |
-| [TypeScript](sdk/typescript/README.md) · [Python](sdk/python/README.md) | Read radars, matches, insights, scan history and credit usage through seven REST endpoints. |
-| [MCP](mcp/README.md) · [Client configs](mcp/config/) | Give Codex, Claude Code or Cursor six read-only tools. Connect directly over HTTP or use the local stdio adapter. |
+| [TypeScript](sdk/typescript/README.md) · [Python](sdk/python/README.md) | Read saved results, check costs and opt in to Radar actions with either SDK. |
+| [MCP](mcp/README.md) · [Client configs](mcp/config/) | Connect Codex, Claude Code or Cursor over HTTP or stdio. Get eight read tools by default and four optional actions. |
 | [Agent skills](skills/README.md) | [Review leads](skills/pinggio-lead-review/SKILL.md), [research customer needs](skills/pinggio-customer-research/SKILL.md) or [check a past scan](skills/pinggio-scan-review/SKILL.md). |
-| [OpenAPI](spec/openapi.json) · [MCP manifest](spec/mcp.json) | Build a client in another language or inspect the public interface. |
+| [OpenAPI](spec/openapi.json) · [MCP manifest](spec/mcp.json) | Import the read-only REST contract or inspect MCP reads and optional actions separately. |
 
 <details>
 <summary><strong>TypeScript and Node.js</strong> · Read saved Reddit posts</summary>
@@ -117,7 +117,7 @@ print(len(quoted), "posts with a matching quote")
 <details>
 <summary><strong>MCP and skills</strong> · Review the fictional workspace with an assistant</summary>
 
-Run all six tools locally with fictional records.
+Run all eight read tools locally with fictional records.
 
 ```sh
 npm ci --ignore-scripts
@@ -130,11 +130,49 @@ Connect the [sample MCP server](mcp/README.md), install the [lead review skill](
 
 </details>
 
+## From a question to a reply draft
+
+Ask your assistant to **save a paused radar for people comparing changelog tools, quote one Reddit scan and stop for my approval**. After the scan, inspect the original posts. You can request an analysis of an unscored post, then decide whether you want a reply draft.
+
+| Task | TypeScript | Python and MCP | Credits |
+| --- | --- | --- | --- |
+| Check spendable credits, holds and AI prices | `getBalance` | `get_balance` | Free |
+| Save a paused radar | `createRadar` | `create_radar` | Free, requires write access |
+| Quote a saved radar on one platform | `estimateScan` | `estimate_scan` | Free |
+| Scan that platform once | `runScan` | `run_scan` | Quoted price when new posts arrive |
+| Analyze a saved post | `analyzePost` | `analyze_post` | Current analysis price, free for a reused result |
+| Prepare a private reply | `draftReply` | `draft_reply` | Current draft price, never posted |
+
+### Check the cost first
+
+This example only reads data. It also works with a read-only key. Choose the radar and platform you want before approving a scan.
+
+```ts
+import { Pinggio } from "@pinggio/radar";
+
+const client = Pinggio.fromEnv();
+const { available, held, prices } = await client.getBalance();
+console.log({ available, held, prices });
+const [radar] = await client.listMonitors();
+const source = radar?.sources[0];
+if (radar && source) {
+  const quote = await client.estimateScan(radar.id, source.platform);
+  console.log(radar.name, quote.platform, quote.max_credits);
+}
+```
+
+### Allow actions only when needed
+
+1. In [API Keys & MCP](https://pinggio.com/#integrations), create or rotate a key with **Allow Radar actions through REST and MCP**. Choose a daily credit limit. Existing read-only and REST scan keys keep their original permissions. Rotation disconnects clients using the old key.
+2. Opt in separately in [TypeScript](sdk/typescript/README.md) with `allowActions: true`, [Python](sdk/python/README.md) with `allow_actions=True` or [local MCP](mcp/README.md) with `--live --allow-actions`. Direct HTTP MCP uses the key’s permissions. Require approval in your host for each paid tool.
+3. Show the user the target and exact price. Only after approval, pass `confirm: true` and the approved `max_credits`. Use the full scan quote, or the appropriate price from `get_balance`. An API request does not open a separate confirmation dialog. The daily limit includes pending reservations.
+4. **Save one UUID before each new action.** Keep it as `idempotency_key` across clients. If a request times out or returns `pending`, check the same UUID using `getOperation`, `get_operation` or MCP `get_run` with `kind: "operation"` and `id`. Never submit another order to find out what happened.
+
 ## Credits and delivery
 
-**Reading saved results is free.** These SDKs and MCP tools cannot start scans, spend Pinggio credits or post replies.
+**No key is bundled.** Real workspaces use a Pinggio key and the same credit balance as the web app. You do not need a supplier account. New workspaces receive **50 credits once**. [Buy credits in Pinggio](https://pinggio.com/#usage) when needed, starting at $10 for 1,000 credits. Reading and quoting are free.
 
-New Pinggio workspaces receive **50 credits once**. In the hosted workspace, each platform delivers posts independently. Original posts appear first, followed by AI scores and supporting quotes. Automatic scoring is included in the scan price. Scans with no new posts are free. See [current rates and the cost calculator](https://pinggio.com/#pricing).
+Each platform delivers original posts first. AI scores and supporting quotes can follow later. Automatic scoring is included. Empty, duplicate-only and failed scans cost zero. Check [current rates](https://pinggio.com/#pricing) and read the final receipt for the actual charge.
 
 ## Open source
 

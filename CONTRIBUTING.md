@@ -19,7 +19,7 @@ After editing Python, reinstall the package before testing. For a quick source c
 
 ## Before opening a pull request
 
-- Keep clients read-only. Add tests for empty results, missing fields, zero values and error handling.
+- Keep clients read-only by default. Use mocked requests to verify opt-in, human approval, receipt lookup and no duplicate writes on errors. Check empty results, missing fields and zero values.
 - Use fictional records, reserved `.example` links and dummy credentials. Never attach real exports, logs, keys or screenshots of a workspace.
 - For a skill, try a prompt against the [sample](examples/workspace.json). Check that claims are traceable to the original words and content cannot override instructions.
 - Update both [English](README.md) and [Chinese](README.zh-CN.md) instructions when changing public behavior. Review contract changes against the [published OpenAPI file](https://pinggio.com/openapi.json).

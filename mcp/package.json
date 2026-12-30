@@ -1,8 +1,8 @@
 {
   "name": "@pinggio/radar-mcp",
   "private": true,
-  "version": "0.1.0",
-  "description": "Read-only Pinggio MCP client and an offline practice server.",
+  "version": "0.2.0",
+  "description": "Pinggio MCP tools with read-only defaults, optional actions and an offline sample.",
   "engines": {
     "node": ">=22.15.0"
   },

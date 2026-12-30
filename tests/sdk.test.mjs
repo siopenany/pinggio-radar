@@ -30,6 +30,22 @@ test("SDK reads each published operation exactly once and preserves the envelope
     ["list_runs", () => api.listRuns(), data.runs, "/v1/runs"],
     ["get_run", () => api.getRun("r/3"), data.runs[0], "/v1/runs/r%2F3"],
     ["get_usage", () => api.getUsage(), data.usage, "/v1/usage"],
+    ["get_balance", () => api.getBalance(), data.balance, "/v1/balance"],
+    [
+      "estimate_scan",
+      () => api.estimateScan(data.monitors[0].id, "Hacker News"),
+      data.estimates[1],
+      "/v1/quotes?monitor_id=" + data.monitors[0].id + "&platform=Hacker+News",
+    ],
+    [
+      "get_operation",
+      () => api.getOperation("35182ca9-f982-46c3-b122-7e9107217f36"),
+      {
+        operation_id: "35182ca9-f982-46c3-b122-7e9107217f36",
+        status: "pending",
+      },
+      "/v1/operations/35182ca9-f982-46c3-b122-7e9107217f36",
+    ],
   ];
   assert.deepEqual(
     Object.values(spec.paths)

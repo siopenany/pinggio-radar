@@ -25,6 +25,11 @@ try {
       const { data: match } = await read("get_match", { id: first.key });
       const { data: insights } = await read("get_insights");
       const { data: run } = await read("get_run", { id: "sample-run-1" });
+      const { data: balance } = await read("get_balance");
+      const { data: quote } = await read("estimate_scan", {
+        monitor_id: radar.id,
+        platform: radar.sources[0].platform,
+      });
       const { data: usage } = await read("get_usage");
       console.log("Fictional workspace · " + radar.name + " / " + match.title);
       console.log(
@@ -33,7 +38,11 @@ try {
           run.status +
           " · " +
           usage.available +
-          " available credits",
+          " available credits · example quote " +
+          quote.max_credits +
+          " · " +
+          balance.held +
+          " held",
       );
     },
     { live },

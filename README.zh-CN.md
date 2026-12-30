@@ -16,7 +16,7 @@
 
 [Pinggio](https://pinggio.com/) 是一个 AI 驱动的潜在客户发现平台。它帮助创业者和增长团队从 Reddit、X、Hacker News 等平台的公开讨论中，找到正在征求推荐、比较产品或考虑更换工具的人。
 
-**Pinggio Radar 是 Pinggio 的开源工具包。** 你可以把已保存的讨论接入自己的产品，导出帖子做用户研究，或让 AI 助手整理潜在客户清单。跟进之前，先回到原帖，核对对方究竟需要什么。
+**Pinggio Radar 是 Pinggio 的开源工具包。** 你可以把讨论接入自己的产品，也可以让 AI 助手整理潜在客户清单。授权后，助手还能扫描指定平台、分析单篇帖子和起草回复。跟进之前，先回到原帖，核对对方究竟需要什么。
 
 ## 用 Pinggio 发现客户
 
@@ -52,7 +52,7 @@ node examples/brief.mjs --platform Reddit
 ## 连接自己的工作区
 
 1. 用邮箱验证码、GitHub 或 Google 登录 Pinggio，在工作台左侧选择 [**API Keys & MCP**](https://pinggio.com/#integrations)。
-2. 在页面顶部的 **Pinggio API key** 卡片点击 **Create key**。保持默认只读即可。如果已保存这个工作区的密钥，可以直接复用。
+2. 在页面顶部的 **Pinggio API key** 卡片点击 **Create key**。保持两项可选权限关闭即可只读接入。已保存本工作区只读密钥的用户可以直接复用。
 3. 离开页面前点击 **Copy key**，将密钥保存在密钥管理工具中，通过环境变量 `PINGGIO_WORKSPACE_KEY` 提供给客户端。不要将密钥写入代码或聊天记录。
 4. 如需连接 MCP，切换到 [**MCP** 标签页](https://pinggio.com/#integrations/mcp)，点击 **Test connection**。这一步只验证读取权限，不会启动扫描。
 
@@ -60,10 +60,10 @@ node examples/brief.mjs --platform Reddit
 
 | 接入方式 | 可以做什么 |
 | --- | --- |
-| [TypeScript](sdk/typescript/README.md) · [Python](sdk/python/README.md) | 通过 7 个只读 REST 接口查询监控、帖子、洞察、扫描历史和额度使用情况。 |
-| [MCP](mcp/README.md) · [客户端配置](mcp/config/) | 在 Codex、Claude Code 或 Cursor 中使用 6 个只读工具。支持通过 HTTP 直连，也可以使用本地 stdio 适配器。 |
+| [TypeScript](sdk/typescript/README.md) · [Python](sdk/python/README.md) | 查询已保存的结果、查看费用，也可以按需授权两种 SDK 执行操作。 |
+| [MCP](mcp/README.md) · [客户端配置](mcp/config/) | 通过 HTTP 或 stdio 接入 Codex、Claude Code 或 Cursor。默认提供 8 个只读工具，授权后可用 4 个额外操作。 |
 | [Agent Skills](skills/README.md) | [筛选商机](skills/pinggio-lead-review/SKILL.md)、[研究客户需求](skills/pinggio-customer-research/SKILL.md)或[复核历史扫描](skills/pinggio-scan-review/SKILL.md)。 |
-| [OpenAPI](spec/openapi.json) · [MCP 工具清单](spec/mcp.json) | 查看公开接口定义，开发其他语言的客户端。 |
+| [OpenAPI](spec/openapi.json) · [MCP 工具清单](spec/mcp.json) | 导入只读 REST 接口定义，或分别查看 MCP 只读工具和可选操作。 |
 
 <details>
 <summary><strong>TypeScript 和 Node.js</strong> · 读取已保存的 Reddit 帖子</summary>
@@ -117,7 +117,7 @@ print(len(quoted), "posts with a matching quote")
 <details>
 <summary><strong>MCP 和 Skills</strong> · 用 AI 助手查看示例工作区</summary>
 
-在本地使用虚构数据运行全部 6 个工具。
+在本地使用虚构数据运行全部 8 个只读工具。
 
 ```sh
 npm ci --ignore-scripts
@@ -130,11 +130,49 @@ npm run mcp:check
 
 </details>
 
+## 从搜索需求到回复草稿
+
+可以先让助手**保存一个暂停的监控，寻找正在比较更新日志工具的用户，估算在 Reddit 扫描一次的费用，等我确认后再执行**。拿到结果后，先看原帖，再选择需要补充分析的帖子，决定是否生成回复草稿。
+
+| 功能 | TypeScript | Python 和 MCP | Credits |
+| --- | --- | --- | --- |
+| 查看可用余额、预留和 AI 价格 | `getBalance` | `get_balance` | 免费 |
+| 保存暂停的监控 | `createRadar` | `create_radar` | 免费，需要写入权限 |
+| 查询一个监控在指定平台的价格 | `estimateScan` | `estimate_scan` | 免费 |
+| 在该平台扫描一次 | `runScan` | `run_scan` | 交付新帖时按报价扣费 |
+| 分析工作区中的单篇帖子 | `analyzePost` | `analyze_post` | 按分析报价，复用已有结果免费 |
+| 生成私人回复草稿 | `draftReply` | `draft_reply` | 按草稿报价，不会自动发布 |
+
+### 先看余额和报价
+
+下方示例使用只读密钥即可运行。它只读取第一条监控的首个平台报价。授权扫描前，请核对实际目标。
+
+```python
+from pinggio_radar import Pinggio
+
+client = Pinggio.from_env()
+balance = client.get_balance()
+print(balance["available"], balance["held"], balance["prices"])
+radars = client.list_monitors()
+if radars and radars[0]["sources"]:
+    radar = radars[0]
+    platform = radar["sources"][0]["platform"]
+    quote = client.estimate_scan(radar["id"], platform)
+    print(radar["name"], platform, quote["max_credits"])
+```
+
+### 按需授权操作
+
+1. 在 [API Keys & MCP](https://pinggio.com/#integrations) 创建或轮换密钥时，勾选 **Allow Radar actions through REST and MCP**，设置每日消费上限。已有只读密钥和仅允许 REST 扫描的密钥维持原权限。轮换后要同步更新所有使用旧密钥的客户端。
+2. [TypeScript](sdk/typescript/README.md) 还需设置 `allowActions: true`，[Python](sdk/python/README.md) 设置 `allow_actions=True`，[本地 MCP](mcp/README.md) 使用 `--live --allow-actions`。HTTP 直连 MCP 按密钥权限开放工具，请在客户端要求每笔付费操作都由用户确认。
+3. 向用户展示操作对象和准确价格。用户确认后才传入 `confirm: true` 和批准的 `max_credits`。扫描传完整报价，分析和草稿使用 `get_balance` 返回的对应单价。API 不会另弹确认框。每日限额包含尚未结算的预留。
+4. **每个新操作在提交前保存一个 UUID**，跨客户端共用同一个 `idempotency_key`。若超时或收到 `pending`，用原 UUID 调用 `getOperation`、`get_operation`，或在 MCP 中调用 `get_run` 并传入 `kind: "operation"` 和 `id`。不要重新下单来查询进度。
+
 ## 额度和交付
 
-**读取已保存的结果免费。** 本仓库的 SDK 和 MCP 工具无法发起扫描、消耗 Pinggio Credits 或代你发布回复。
+**仓库不内置密钥。** 连接真实工作区使用自己的 Pinggio 密钥，网站、SDK 和 MCP 共用余额，无需开通供应商账号。新工作区一次性获得 **50 Credits**，余额不足时可以[在 Pinggio 购买 Credits](https://pinggio.com/#usage)，最低 10 美元可获得 1,000 Credits。查询和估价免费。
 
-新工作区一次性获得 **50 Credits**。在 Pinggio 工作台中，各平台独立交付结果，先展示原帖，随后补充 AI 评分和原文证据。扫描价格已包含自动评分，没有新帖时不收费。各平台价格可查看[费用计算器](https://pinggio.com/#pricing)。
+各平台先交付原帖，再补充 AI 评分和原文证据。自动评分已包含在扫描费用中。空结果、全部重复或扫描失败不收费。查看[当前价格](https://pinggio.com/#pricing)，实际扣费以最终回执为准。
 
 ## 开源范围
 

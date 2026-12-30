@@ -26,7 +26,7 @@ async function connected(t) {
   return client;
 }
 
-test("the local adapter maps all six tools to an explicit single SDK GET each", async (t) => {
+test("the local adapter maps all eight read tools to an explicit single SDK GET each", async (t) => {
   const cases = [
     [
       "list_monitors",
@@ -37,8 +37,8 @@ test("the local adapter maps all six tools to an explicit single SDK GET each", 
     ],
     [
       "list_matches",
-      { monitor: "launches", platform: "Reddit", offset: 1 },
-      "matches?monitor=launches&platform=Reddit",
+      { monitor: data.monitors[0].id, platform: "Reddit", offset: 1 },
+      "matches?monitor=" + data.monitors[0].id + "&platform=Reddit",
       [data.matches[0], data.matches[3]],
       { data: [data.matches[3]], total: 2 },
     ],
@@ -51,6 +51,13 @@ test("the local adapter maps all six tools to an explicit single SDK GET each", 
     ["get_insights", {}, "insights", data.insights],
     ["get_run", { id: "sample-run-1" }, "runs/sample-run-1", data.runs[0]],
     ["get_usage", {}, "usage", data.usage],
+    ["get_balance", {}, "balance", data.balance],
+    [
+      "estimate_scan",
+      { monitor_id: data.monitors[0].id, platform: "Reddit" },
+      "quotes?monitor_id=" + data.monitors[0].id + "&platform=Reddit",
+      data.estimates[0],
+    ],
   ];
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
@@ -59,7 +66,7 @@ test("the local adapter maps all six tools to an explicit single SDK GET each", 
     return Response.json({ data: row[3] });
   });
   const client = await connected(t);
-  assert.equal((await client.listTools()).tools.length, 6);
+  assert.equal((await client.listTools()).tools.length, 8);
   assert.equal(requests.length, 0);
   for (const [name, args, path, response, expected] of cases) {
     const result = await client.callTool({ name, arguments: args });
@@ -71,7 +78,7 @@ test("the local adapter maps all six tools to an explicit single SDK GET each", 
     assert.deepEqual(result.structuredContent, expected ?? { data: response });
     assert.equal(JSON.stringify(result).includes(fake), false);
   }
-  assert.equal(requests.length, 6);
+  assert.equal(requests.length, 8);
 });
 
 test("the local adapter rejects extra inputs before a read and hides failed response content", async (t) => {
