@@ -5,6 +5,8 @@ import {
   shortfall,
   workspaceKey as checkedKey,
 } from "./guidance.js";
+import { cleanMatch } from "./scores.js";
+export { scoreState } from "./scores.js";
 export { PinggioKeyError, creditGuidance } from "./guidance.js";
 export type CreditGuidance = NonNullable<ReturnType<typeof creditGuidance>>;
 export type Guidance = CreditGuidance | ReturnType<typeof keyGuidance>;
@@ -220,11 +222,19 @@ export class Pinggio {
   }
 
   listMatches(filters: MatchFilter = {}): Promise<Match[]> {
-    return this.#request("matches" + query(filters), true);
+    return this.#request<Match[]>("matches" + query(filters), true).then(
+      (rows) => {
+        rows.forEach(cleanMatch);
+        return rows;
+      },
+    );
   }
 
   getMatch(key: string): Promise<Match> {
-    return this.#request("matches/" + segment(key));
+    return this.#request<Match>("matches/" + segment(key)).then((post) => {
+      cleanMatch(post);
+      return post;
+    });
   }
 
   getInsights(): Promise<Insights> {
@@ -297,7 +307,7 @@ export class Pinggio {
   ): Promise<Operation> {
     if (!this.#allowActions)
       throw new TypeError(
-        "Radar actions disabled. Set allowActions explicitly.",
+        "Radar actions disabled. Check Allow Radar actions through REST and MCP at https://pinggio.com/#integrations and opt in with allowActions: true.",
       );
     const { idempotency_key, ...body } = input;
     const id = uuid(idempotency_key);
@@ -398,8 +408,13 @@ export class Pinggio {
       }
       if (!response.bodyUsed) await response.body?.cancel().catch(() => {});
       const retry = response.headers.get("retry-after");
+      const permission =
+        action && response.status === 403
+          ? ". Check the action permissions and daily limit at https://pinggio.com/#integrations before changing the key."
+          : "";
       throw new PinggioError(
-        guidance?.message ?? "Pinggio returned HTTP " + response.status,
+        guidance?.message ??
+          "Pinggio returned HTTP " + response.status + permission,
         response.status,
         retry && /^\d{1,10}$/.test(retry) ? retry : undefined,
         undefined,

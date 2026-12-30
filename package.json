@@ -1,7 +1,7 @@
 {
   "name": "pinggio-radar-workspace",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "license": "MIT",
   "description": "Find potential customers through Pinggio with TypeScript, Python and MCP.",

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Pinggio, PinggioError } from "@pinggio/radar";
+import { Pinggio, PinggioError, scoreState } from "@pinggio/radar";
 
 const load = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -9,6 +9,44 @@ const data = load("../examples/workspace.json");
 const spec = load("../spec/openapi.json");
 const fake = "local-fixture-only";
 const api = new Pinggio(fake);
+
+test("an opaque preview is never a numeric lead, even with a high placeholder score", async (t) => {
+  const id = data.monitors[0].id;
+  const preview = { ...data.matches.at(-1), score: 99, body: "Original text" };
+  const unscored = { key: "other", title: "No saved score" };
+  const rows = [preview, { ...preview, score: 0 }, data.matches[3], unscored];
+  assert.deepEqual(rows.map(scoreState), [
+    "preview",
+    "preview",
+    "scored",
+    "unscored",
+  ]);
+  for (const value of [null, false, "0", NaN, Infinity])
+    assert.equal(scoreState({ score: value }), "unscored");
+  const replies = [
+    rows,
+    preview,
+    { operation_id: id, status: "complete", match: preview },
+  ];
+  const http = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ data: replies.shift() }),
+  );
+  const list = await api.listMatches();
+  assert.equal(list[2].score, 0);
+  assert.deepEqual(list[3], unscored);
+  for (const post of [
+    list[0],
+    list[1],
+    await api.getMatch(preview.key),
+    (await api.getOperation(id)).match,
+  ]) {
+    assert(!Object.hasOwn(post, "score"));
+    assert.equal(post.body, preview.body);
+    assert.equal(post.url, preview.url);
+    assert.equal(scoreState(post), "preview");
+  }
+  assert.equal(http.mock.callCount(), 3);
+});
 
 test("SDK reads each published operation exactly once and preserves the envelope's data", async (t) => {
   const cases = [

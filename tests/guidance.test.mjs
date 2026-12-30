@@ -37,6 +37,7 @@ const live = { live: true, allowActions: true };
 test("live entry points explain setup without a key, network, or stack trace", () => {
   for (const file of [
     "examples/brief.mjs",
+    "examples/first-scan.mjs",
     "examples/quote.mjs",
     "mcp/check.mjs",
     "mcp/stdio.mjs",
@@ -225,6 +226,7 @@ test("a shortfall must match the authorized price and be strictly below it", asy
       (e) => {
         assert.equal(e.operationId, id);
         assert.equal(e.message.includes(usage), prompt);
+        if (status === 403) assert(e.message.includes(keys));
         assert.deepEqual(
           e.guidance,
           prompt ? creditGuidance(required, 3) : undefined,

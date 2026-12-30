@@ -1,6 +1,6 @@
 {
   "name": "@pinggio/radar",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Typed Pinggio client with read-only defaults and opt-in Radar actions.",
   "license": "MIT",

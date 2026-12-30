@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+from collections.abc import Mapping
 from http.client import HTTPException
 from typing import Literal, NotRequired, Self, TypedDict, cast
 from urllib.error import HTTPError, URLError
@@ -33,6 +34,7 @@ __all__ = [
     "ScanQuote",
     "Usage",
     "credit_guidance",
+    "score_state",
 ]
 
 
@@ -62,6 +64,22 @@ class Match(TypedDict):
     evidence: NotRequired[str]
     score: NotRequired[float]
     previewOnly: NotRequired[bool]
+
+
+def score_state(post: Mapping[str, object]) -> Literal["preview", "scored", "unscored"]:
+    """Preview flags take priority over placeholders. A completed zero is a score."""
+    if post.get("previewOnly") is True:
+        return "preview"
+    value = post.get("score")
+    if type(value) is int or isinstance(value, float) and math.isfinite(value):
+        return "scored"
+    return "unscored"
+
+
+def _clean_match(post: Match) -> Match:
+    if isinstance(post, dict) and score_state(post) != "scored":
+        post.pop("score", None)
+    return post
 
 
 class Run(TypedDict):
@@ -126,6 +144,8 @@ class Operation(TypedDict):
 
 
 def _clean_receipt(receipt: Operation, approved: object = None) -> Operation:
+    if "match" in receipt:
+        _clean_match(receipt["match"])
     raw = receipt.pop("guidance", None)
     if (
         receipt.get("status") == "failed"
@@ -232,10 +252,13 @@ class Pinggio:
         values = {"monitor": monitor, "platform": platform}
         query = urlencode({k: _field(v) for k, v in values.items() if v is not None})
         path = "matches" + ("?" + query if query else "")
-        return cast(list[Match], self.__request(path, many=True))
+        rows = cast(list[Match], self.__request(path, many=True))
+        for row in rows:
+            _clean_match(row)
+        return rows
 
     def get_match(self, key: str) -> Match:
-        return cast(Match, self.__request("matches/" + _segment(key)))
+        return _clean_match(cast(Match, self.__request("matches/" + _segment(key))))
 
     def get_insights(self) -> Insights:
         return cast(Insights, self.__request("insights"))
@@ -360,7 +383,10 @@ class Pinggio:
         self, path: str, operation_id: str, body: dict[str, object]
     ) -> Operation:
         if not self.__allow_actions:
-            raise ValueError("Radar actions disabled. Set allow_actions explicitly.")
+            raise ValueError(
+                "Radar actions disabled. Check Allow Radar actions through REST and MCP "
+                "at https://pinggio.com/#integrations and opt in with allow_actions=True."
+            )
         operation_id = _uuid(operation_id)
         if path != "monitors":
             price = body.get("max_credits")
@@ -442,8 +468,14 @@ class Pinggio:
                     pass
             exc.close()
             retry = exc.headers.get("Retry-After") if exc.headers else None
+            message = hint["message"] if hint else f"Pinggio returned HTTP {exc.code}"
+            if operation_id and exc.code == 403:
+                message += (
+                    ". Check the action permissions and daily limit at "
+                    "https://pinggio.com/#integrations before changing the key."
+                )
             raise PinggioError(
-                hint["message"] if hint else f"Pinggio returned HTTP {exc.code}",
+                message,
                 exc.code,
                 retry if retry and re.fullmatch(r"[0-9]{1,10}", retry) else None,
                 guidance=hint,

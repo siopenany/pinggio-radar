@@ -249,6 +249,12 @@ test("a hosted action needs both an explicitly privileged catalog and opt-in, wi
   await withRadar(
     async (session) => {
       assert.equal(session.act, undefined);
+      assert.equal(session.actionNames, undefined);
+      assert.equal(session.canEnableActions, true);
+      assert.deepEqual(
+        session.grantedActions.slice().sort(),
+        actions.map(([name]) => name).sort(),
+      );
       await assert.rejects(session.read("run_scan", {}), /Unknown/);
     },
     { live: true },

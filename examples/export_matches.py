@@ -45,14 +45,24 @@ def source(value: object) -> str:
     return ""
 
 
-def export(rows, stream):
+def export(rows, stream, *, with_status=False):
+    from pinggio_radar import score_state
+
     writer = csv.writer(stream, lineterminator="\n")
-    writer.writerow(COLUMNS)
+    writer.writerow((*COLUMNS, "score_state") if with_status else COLUMNS)
     for row in rows:
-        writer.writerow(
-            cell(source(row.get(key)) if key == "url" else row.get(key))
-            for key in COLUMNS
-        )
+        status = score_state(row)
+        score = row.get("score") if status == "scored" else None
+        fields = [
+            cell(row.get("platform")),
+            cell(row.get("title")),
+            cell(score),
+            cell(row.get("evidence")),
+            cell(source(row.get("url"))),
+        ]
+        if with_status:
+            fields.append(status)
+        writer.writerow(fields)
 
 
 def main():
@@ -64,14 +74,17 @@ def main():
     )
     parser.add_argument("--platform")
     parser.add_argument("--monitor")
+    parser.add_argument("--with-status", action="store_true", help="Append score_state")
     args = parser.parse_args()
+    if sys.version_info < (3, 11):
+        parser.exit(1, "Use Python 3.11 or newer, for example python3.11.\n")
     if args.live:
         try:
-            from pinggio_radar import Pinggio, PinggioError
+            from pinggio_radar import Pinggio, PinggioError, score_state  # noqa: F401
         except ImportError:
             parser.exit(
                 1,
-                "Install the Python SDK before using --live.\n"
+                "Install or update the Python SDK from ./sdk/python before using --live.\n"
                 "Create a Pinggio API key at https://pinggio.com/#integrations\n"
                 "Set PINGGIO_WORKSPACE_KEY privately in your client.\n",
             )
@@ -82,6 +95,8 @@ def main():
         except (PinggioError, ValueError) as error:
             parser.exit(1, f"{error}\n")
     else:
+        # The checkout includes the pure Python SDK. No pip install or key is required.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdk/python"))
         data = json.loads(
             Path(__file__).with_name("workspace.json").read_text(encoding="utf-8")
         )
@@ -91,7 +106,7 @@ def main():
             if (args.platform is None or r["platform"] == args.platform)
             and (args.monitor is None or r["monitor"] == args.monitor)
         ]
-    export(rows, sys.stdout)
+    export(rows, sys.stdout, with_status=args.with_status)
 
 
 if __name__ == "__main__":

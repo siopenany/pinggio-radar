@@ -52,16 +52,46 @@ cd pinggio-radar
 node examples/brief.mjs --platform Reddit
 ```
 
-The brief shows both posts with their saved scores, supporting quotes and fictional source links. For a CSV, run `python3 examples/export_matches.py --platform Reddit` with Python 3.11+. The [examples](examples/README.md) also cover a post without a score and a search with no results.
+The brief shows the two Reddit posts, their scores, supporting quotes and fictional links. Try `node examples/brief.mjs` to see previews too. You can also [export a CSV](examples/README.md) with Python 3.11+.
 
 ## Connect your workspace
 
-1. Sign in to Pinggio with an email code, GitHub or Google. Select [**API Keys & MCP**](https://pinggio.com/#integrations) in the workspace sidebar.
-2. In the **Pinggio API key** panel at the top, choose **Create key**. Leave both optional permissions off for read-only access. Reuse an existing read-only key if you have one.
-3. Choose **Copy key** before leaving the page. Store it in a secret manager and pass it to your client as `PINGGIO_WORKSPACE_KEY`. Keep it out of source code and chat.
-4. For MCP, open the [**MCP** tab](https://pinggio.com/#integrations/mcp) and choose **Test connection**. This checks read access without starting a scan.
+### Choose access before creating a key
 
-Each workspace has one active key, shared by REST and MCP. Keys expire after 90 days. **Rotate key** replaces the current key immediately after confirmation. **Revoke** disconnects all clients using it.
+| What you want to do | What to select in [API Keys & MCP](https://pinggio.com/#integrations) |
+| --- | --- |
+| Try the sample | Skip setup. The examples use fictional data by default. |
+| Review saved conversations | Leave both permissions off. Reading posts, checking the balance and getting a quote are free. |
+| Find new customers | Enable **Allow Radar actions through REST and MCP** and set a daily credit limit. The REST-only scan option cannot create a radar or authorize MCP actions. |
+
+**One active key per workspace.** Reuse a suitable key. Before rotating it, check outstanding operations with the issuing key and identify clients that use it. Rotation immediately invalidates the old key. Revocation disconnects every client using it. Keys expire after 90 days.
+
+1. Sign in with email, GitHub or Google. Open [**API Keys & MCP**](https://pinggio.com/#integrations), select the permissions above and choose **Create key**. Pinggio may ask for email verification.
+2. Choose **Copy key** before leaving the page. Set `PINGGIO_WORKSPACE_KEY` in your client's secret manager. Keep the key out of chat, source code and screenshots.
+3. The [**MCP** tab](https://pinggio.com/#integrations/mcp) offers **Test connection** to check reads. To see exactly which actions the key grants, run these commands from the repository root.
+
+```sh
+npm ci --ignore-scripts
+npm run mcp:check -- --live
+```
+
+The online check lists eight reads and the authorized actions. It uses discovery only. It cannot start a scan or enable spending. Omit `--live` to test the fictional workspace.
+
+### Start with an empty workspace
+
+Try this prompt with a connected assistant that can request your approval.
+
+> Check my balance and look for an existing Reddit radar for “Notion alternatives”. If there is a match, tell me before doing anything else. Otherwise, save a paused radar for that topic on Reddit only. Quote one scan and stop. Wait for my approval before spending any credits.
+
+Or use the [guided terminal example](examples/first-scan.mjs) after the setup above. **Choose one route for the same scan.**
+
+```sh
+node examples/first-scan.mjs --live --allow-actions
+```
+
+Type `SAVE` to save a paused radar for free. If the radar already exists, the example reuses it. Check the exact price and platform. Press Enter to stop or type the displayed confirmation to scan once. No recurring schedule starts. For status, run `node examples/first-scan.mjs --live` in the same checkout with the issuing key. See [how to read the receipt and posts](examples/README.md).
+
+### Choose an integration
 
 | Integration | What you can do |
 | --- | --- |
@@ -97,12 +127,13 @@ console.log(quoted.length, "posts with a matching quote");
 <details>
 <summary><strong>Python</strong> · Export saved Reddit posts</summary>
 
-Install from the repository root. On Windows, use `.venv\Scripts\python.exe`.
+Check for Python 3.11 or newer first. Substitute the name of your installed interpreter if needed. On Windows, use `.venv\Scripts\python.exe`.
 
 ```sh
-python3 -m venv .venv
+python3.11 --version
+python3.11 -m venv .venv
 .venv/bin/python -m pip install ./sdk/python
-.venv/bin/python examples/export_matches.py --live --platform Reddit
+.venv/bin/python examples/export_matches.py --live --platform Reddit --with-status
 ```
 
 ```python
@@ -137,7 +168,7 @@ Connect the [sample MCP server](mcp/README.md), install the [lead review skill](
 
 ## From a question to a reply draft
 
-Ask your assistant to **save a paused radar for people comparing changelog tools, quote one Reddit scan and stop for my approval**. After the scan, inspect the original posts. You can request an analysis of an unscored post, then decide whether you want a reply draft.
+After a scan, use the original posts to evaluate the request. You can approve a separate analysis for a saved post or ask for a private draft. The [review skills](skills/README.md) only read existing results.
 
 | Task | TypeScript | Python and MCP | Credits |
 | --- | --- | --- | --- |
@@ -165,6 +196,8 @@ if (radar && source) {
   console.log(radar.name, quote.platform, quote.max_credits);
   const hint = creditGuidance(quote.max_credits, available);
   if (hint) console.log("Buy credits", hint.url);
+} else {
+  console.log("No saved radar to quote. See examples/README.md to save one for free.");
 }
 ```
 
@@ -172,7 +205,7 @@ Try `node examples/quote.mjs --low-balance` offline. The example compares a 10-c
 
 ### Allow actions only when needed
 
-1. In [API Keys & MCP](https://pinggio.com/#integrations), create or rotate a key with **Allow Radar actions through REST and MCP**. Choose a daily credit limit. Existing read-only and REST scan keys keep their original permissions. Rotation disconnects clients using the old key.
+1. Check that the key grants the action you need. A successful read alone only confirms access to saved records.
 2. Opt in separately in [TypeScript](sdk/typescript/README.md) with `allowActions: true`, [Python](sdk/python/README.md) with `allow_actions=True` or [local MCP](mcp/README.md) with `--live --allow-actions`. Direct HTTP MCP uses the key’s permissions. Require approval in your host for each paid tool.
 3. Show the user the target and exact price. Only after approval, pass `confirm: true` and the approved `max_credits`. Use the full scan quote, or the appropriate price from `get_balance`. An API request does not open a separate confirmation dialog. The daily limit includes pending reservations.
 4. **Save one UUID before each new action.** Keep it as `idempotency_key` across clients. If a request times out or returns `pending`, check the same UUID using `getOperation`, `get_operation` or MCP `get_run` with `kind: "operation"` and `id`. Never submit another order to find out what happened.
@@ -180,6 +213,10 @@ Try `node examples/quote.mjs --low-balance` offline. The example compares a 10-c
 ## Credits and delivery
 
 **No key is bundled.** Real workspaces use a Pinggio key and the same credit balance as the web app. You do not need a supplier account. New workspaces receive **50 credits once**. [Buy credits in Pinggio](https://pinggio.com/#usage) when needed, starting at $10 for 1,000 credits. Reading and quoting are free.
+
+Use the completed operation's `run_id` with `get_run`. Filter `list_matches` by `monitor` (the radar's `monitor_id`) and `platform`. Pass each post's `key` as `id` to `get_match`. The scan's `fresh` count covers new posts. A list can also contain earlier results and previews.
+
+Use `scoreState(post)` in TypeScript or `score_state(post)` in Python. Both give `previewOnly: true` priority over any numeric placeholder. A real `0` is a saved score. A post without a score remains unscored.
 
 Each platform delivers original posts first. AI scores and supporting quotes can follow later. Automatic scoring is included. Empty, duplicate-only and failed scans cost zero. Check [current rates](https://pinggio.com/#pricing) and read the final receipt for the actual charge.
 

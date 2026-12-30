@@ -113,6 +113,8 @@ class GuidanceTests(unittest.TestCase):
                 exc.guidance, credit_guidance(price, 3) if expected else None
             )
             self.assertEqual(USAGE in str(exc), expected)
+            if status == 403:
+                self.assertIn(KEYS, str(exc))
             self.assertNotIn(FAKE, str(exc) + repr(vars(exc)))
         self.assertEqual(self.fetch.call_count, len(cases))
         self.fetch.side_effect = error(402, SHORT)

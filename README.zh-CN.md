@@ -52,16 +52,46 @@ cd pinggio-radar
 node examples/brief.mjs --platform Reddit
 ```
 
-输出包含两篇帖子的已有评分、原文证据和虚构的来源链接。使用 Python 3.11 或更高版本时，也可以运行 `python3 examples/export_matches.py --platform Reddit` 查看 CSV。[更多示例](examples/README.md)还涵盖暂无评分和搜索结果为空的情况。
+简报会展示两篇 Reddit 帖子的评分、原文证据和虚构链接。运行 `node examples/brief.mjs` 还可以看到预览帖。使用 Python 3.11 或更高版本也可以[导出 CSV](examples/README.md)。
 
 ## 连接自己的工作区
 
-1. 用邮箱验证码、GitHub 或 Google 登录 Pinggio，在工作台左侧选择 [**API Keys & MCP**](https://pinggio.com/#integrations)。
-2. 在页面顶部的 **Pinggio API key** 卡片点击 **Create key**。保持两项可选权限关闭即可只读接入。已保存本工作区只读密钥的用户可以直接复用。
-3. 离开页面前点击 **Copy key**，将密钥保存在密钥管理工具中，通过环境变量 `PINGGIO_WORKSPACE_KEY` 提供给客户端。不要将密钥写入代码或聊天记录。
-4. 如需连接 MCP，切换到 [**MCP** 标签页](https://pinggio.com/#integrations/mcp)，点击 **Test connection**。这一步只验证读取权限，不会启动扫描。
+### 先选用途，再创建 Key
 
-每个工作区同时只有一把有效密钥，REST 和 MCP 共用，有效期 90 天。确认 **Rotate key** 后旧密钥立即失效，请同步更新客户端。确认 **Revoke** 后，使用该密钥的所有客户端都会失去访问权限。
+| 你想做什么 | 在 [API Keys & MCP](https://pinggio.com/#integrations) 如何选择 |
+| --- | --- |
+| 体验示例 | 跳过创建。各示例默认使用本地虚构数据。 |
+| 查看已有结果 | 两项权限都不勾选。读取帖子、查看余额和获取报价都免费。 |
+| 主动寻找客户 | 勾选 **Allow Radar actions through REST and MCP** 并设置每日消费上限。只勾选 REST 单次扫描无法创建监控，也无法通过 MCP 执行操作。 |
+
+**每个工作区同时只有一把有效 Key。** 已有合适的 Key 可以直接复用。轮换前，先用原 Key 查清未完成的订单，确认哪些客户端需要更新。确认 **Rotate key** 后旧 Key 立刻失效。**Revoke** 会断开使用该 Key 的所有客户端。Key 有效期为 90 天。
+
+1. 用邮箱、GitHub 或 Google 登录，在左侧打开 [**API Keys & MCP**](https://pinggio.com/#integrations)，按上表选择权限后点击 **Create key**。页面可能要求邮箱验证。
+2. 离开页面前点击 **Copy key**，在客户端的密钥管理器中设置 `PINGGIO_WORKSPACE_KEY`。不要把 Key 放进聊天、代码或截图。
+3. [**MCP** 标签页](https://pinggio.com/#integrations/mcp)里的 **Test connection** 可以验证读取权限。要确认这把 Key 具体授权了哪些操作，在仓库根目录运行下面两条命令。
+
+```sh
+npm ci --ignore-scripts
+npm run mcp:check -- --live
+```
+
+在线检查只查询工具目录，列出 8 个只读工具和已获授权的操作，不会启动扫描或开启消费。省略 `--live` 时使用本地虚构数据。
+
+### 工作区里还没有监控
+
+可以把这段话交给已连接 Pinggio 且支持操作确认的助手。
+
+> 先查可用余额和已有监控。我要在 Reddit 寻找正在比较 Notion 替代品的人。如果已有同主题监控，先告诉我。如果没有，保存一个暂停的监控，只选 Reddit。给我一次扫描的报价，然后停下来等我确认。
+
+也可以在完成上面的设置后，运行[终端示例](examples/first-scan.mjs)。**同一次扫描只选一种方式操作。**
+
+```sh
+node examples/first-scan.mjs --live --allow-actions
+```
+
+输入 `SAVE` 免费保存暂停的监控，已有匹配监控会直接复用。核对平台和价格后，按回车停止，或输入屏幕显示的确认文字，只扫描一次。全程不开启定时任务。之后在同一份仓库中用原 Key 运行 `node examples/first-scan.mjs --live` 查看状态。详见[如何查看回执和原帖](examples/README.md)。
+
+### 选择接入方式
 
 | 接入方式 | 可以做什么 |
 | --- | --- |
@@ -97,12 +127,13 @@ console.log(quoted.length, "posts with a matching quote");
 <details>
 <summary><strong>Python</strong> · 导出已保存的 Reddit 帖子</summary>
 
-在仓库根目录安装。Windows 下请使用 `.venv\Scripts\python.exe`。
+先确认 Python 版本至少为 3.11。请按实际版本替换命令中的解释器名称。Windows 下请使用 `.venv\Scripts\python.exe`。
 
 ```sh
-python3 -m venv .venv
+python3.11 --version
+python3.11 -m venv .venv
 .venv/bin/python -m pip install ./sdk/python
-.venv/bin/python examples/export_matches.py --live --platform Reddit
+.venv/bin/python examples/export_matches.py --live --platform Reddit --with-status
 ```
 
 ```python
@@ -137,7 +168,7 @@ npm run mcp:check
 
 ## 从搜索需求到回复草稿
 
-可以先让助手**保存一个暂停的监控，寻找正在比较更新日志工具的用户，估算在 Reddit 扫描一次的费用，等我确认后再执行**。拿到结果后，先看原帖，再选择需要补充分析的帖子，决定是否生成回复草稿。
+拿到结果后，先读原帖，再决定是否授权单篇分析或生成私人回复草稿。[商机筛选等技能](skills/README.md)只读取已有记录。
 
 | 功能 | TypeScript | Python 和 MCP | Credits |
 | --- | --- | --- | --- |
@@ -167,13 +198,15 @@ if radars and radars[0]["sources"]:
     hint = credit_guidance(quote["max_credits"], balance["available"])
     if hint:
         print("购买 Credits", hint["url"])
+else:
+    print("暂时没有可报价的监控。查看 examples/README.md，免费保存一个暂停的监控。")
 ```
 
 运行 `node examples/quote.mjs --low-balance` 可以离线体验。示例中的扫描需要 10 Credits，可用余额为 3 Credits，程序会显示充值链接，全程不会发起扫描。
 
 ### 按需授权操作
 
-1. 在 [API Keys & MCP](https://pinggio.com/#integrations) 创建或轮换密钥时，勾选 **Allow Radar actions through REST and MCP**，设置每日消费上限。已有只读密钥和仅允许 REST 扫描的密钥维持原权限。轮换后要同步更新所有使用旧密钥的客户端。
+1. 核对当前 Key 是否已授权目标操作。能读取已有帖子，只能说明读取权限有效。
 2. [TypeScript](sdk/typescript/README.md) 还需设置 `allowActions: true`，[Python](sdk/python/README.md) 设置 `allow_actions=True`，[本地 MCP](mcp/README.md) 使用 `--live --allow-actions`。HTTP 直连 MCP 按密钥权限开放工具，请在客户端要求每笔付费操作都由用户确认。
 3. 向用户展示操作对象和准确价格。用户确认后才传入 `confirm: true` 和批准的 `max_credits`。扫描传完整报价，分析和草稿使用 `get_balance` 返回的对应单价。API 不会另弹确认框。每日限额包含尚未结算的预留。
 4. **每个新操作在提交前保存一个 UUID**，跨客户端共用同一个 `idempotency_key`。若超时或收到 `pending`，用原 UUID 调用 `getOperation`、`get_operation`，或在 MCP 中调用 `get_run` 并传入 `kind: "operation"` 和 `id`。不要重新下单来查询进度。
@@ -181,6 +214,10 @@ if radars and radars[0]["sources"]:
 ## 额度和交付
 
 **仓库不内置密钥。** 连接真实工作区使用自己的 Pinggio 密钥，网站、SDK 和 MCP 共用余额，无需开通供应商账号。新工作区一次性获得 **50 Credits**，余额不足时可以[在 Pinggio 购买 Credits](https://pinggio.com/#usage)，最低 10 美元可获得 1,000 Credits。查询和估价免费。
+
+扫描完成后，把回执里的 `run_id` 传给 `get_run`。调用 `list_matches` 时将监控的 `monitor_id` 传给 `monitor`，同时指定 `platform`。将帖子的 `key` 传给 `get_match` 的 `id` 即可查看详情。`fresh` 是当次新增数，列表里还可能有历史结果和预览帖。
+
+TypeScript 用 `scoreState(post)`，Python 用 `score_state(post)`。两者都优先识别 `previewOnly: true`，忽略预览中的占位分数。真实的 `0` 分计入已评分。缺少分数的帖子保留为未评分。
 
 各平台先交付原帖，再补充 AI 评分和原文证据。自动评分已包含在扫描费用中。空结果、全部重复或扫描失败不收费。查看[当前价格](https://pinggio.com/#pricing)，实际扣费以最终回执为准。
 

@@ -18,6 +18,8 @@ class Guidance(TypedDict):
 def key_guidance(code: Literal["missing_key", "invalid_key"]) -> Guidance:
     message = (
         f"Create a Pinggio API key at {_KEYS}\n"
+        "Leave both permissions off for reads. To save a radar or scan, choose "
+        "Allow Radar actions through REST and MCP and set a daily limit.\n"
         "New workspaces get 50 free credits. Set PINGGIO_WORKSPACE_KEY privately in your client."
         if code == "missing_key"
         else f"Pinggio could not verify this key. Check the active key or replace an expired or revoked key at {_KEYS}\n"

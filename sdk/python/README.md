@@ -7,29 +7,33 @@ Read saved posts, scores, source links, scan records and credit usage from [Ping
 Run these commands from the root of your [Pinggio Radar checkout](https://github.com/siopenany/pinggio-radar). The package is distributed here as source.
 
 ```sh
-python3 -m venv .venv
+python3.11 --version
+python3.11 -m venv .venv
 .venv/bin/python -m pip install ./sdk/python
 ```
 
-On Windows, use `.venv\Scripts\python.exe`. You can run `python3 examples/export_matches.py` without installing anything to see fictional records first.
+Use the installed interpreter name for Python 3.11 or newer. On Windows, use `.venv\Scripts\python.exe`. You can run `python3.11 examples/export_matches.py --with-status` without installing anything to see fictional records first.
 
 ## Read saved results
 
-Set `PINGGIO_WORKSPACE_KEY` through your local secret manager. Obtain a read-only key in [API Keys & MCP](https://pinggio.com/#integrations). Keep keys out of scripts and terminal history.
+Choose permissions in [API Keys & MCP](https://pinggio.com/#integrations) before creating your key. Leave both options off for reads. To save a radar and run a scan, select **Allow Radar actions through REST and MCP** and set a daily credit limit. REST-only scan access cannot save a radar. Set `PINGGIO_WORKSPACE_KEY` through your local secret manager. Keep keys out of scripts and terminal history.
+
+Each workspace supports one active key. Check outstanding operations with the issuing key before rotating. The old key stops working immediately. Reconnect clients after updating their secrets.
 
 ```python
-from pinggio_radar import Pinggio, PinggioError, PinggioKeyError
+from pinggio_radar import Pinggio, PinggioError, PinggioKeyError, score_state
 
 try:
     client = Pinggio.from_env(timeout=30)
     posts = client.list_matches(platform="Reddit")
-    scored = [p for p in posts if "score" in p]
-    print(f"{len(scored)} of {len(posts)} posts have a score")
+    states = [score_state(p) for p in posts]
+    for state in ("scored", "preview", "unscored"):
+        print(state, states.count(state))
 except (PinggioError, PinggioKeyError) as error:
     print(str(error))
 ```
 
-The methods return the value of `data` in the [REST response](https://pinggio.com/openapi.json). Lists are ordinary Python lists and records are typed dictionaries. Keep unknown values separate from a recorded score of zero.
+The methods return the value of `data` in the [REST response](https://pinggio.com/openapi.json). Lists are ordinary Python lists and records are typed dictionaries. `score_state(post)` returns `"preview"` whenever `previewOnly` is true, `"scored"` for a finite number including zero, and `"unscored"` otherwise. Lists, details and analysis receipts omit placeholder scores and retain available text, evidence and links.
 
 ### Help the user continue
 
@@ -60,7 +64,7 @@ For a key supplied at runtime use `Pinggio(workspace_key, timeout=30)`. The time
 
 ## Optional Radar actions
 
-Create or rotate a key with **Allow Radar actions through REST and MCP** in [API Keys & MCP](https://pinggio.com/#integrations). Set a daily credit limit. Existing read-only and REST scan keys keep their original permissions. The Python client requires separate opt-in with `allow_actions=True`.
+The Python client requires separate opt-in with `allow_actions=True`. This option grants no server permissions. For an empty workspace, try the [guided first scan](https://github.com/siopenany/pinggio-radar/blob/main/examples/README.md) in the checkout or implement your own flow below.
 
 | Method | Keyword arguments besides `idempotency_key` | Effect |
 | --- | --- | --- |
@@ -101,5 +105,7 @@ def scan_once(
 Use `get_operation(saved_id)` with the issuing key. A completed scan supplies `run_id` for `get_run`. Completed AI work can return `match` or `draft`. Look for `credits` on the receipt for the actual debit.
 
 After an uncertain submit, `PinggioError.operation_id` retains the UUID. Read the same operation while `pending` and respect `retry_after` when rate-limited. If the result is missing, in `review`, `failed`, `expired` or conflicting, inspect the workspace. Never create a second order to check the first.
+
+Use `get_run(run_id)` to read the scan's `fresh` and `ids`. Use `list_matches(monitor=monitor_id, platform=platform)` to browse saved posts and `get_match(post["key"])` for a specific record. Match keys to `ids` when reporting on a single scan. The saved list can also contain earlier results and previews.
 
 The [CSV example](https://github.com/siopenany/pinggio-radar/blob/main/examples/export_matches.py) demonstrates filtering and spreadsheet-safe text handling. Review private exports before sharing.

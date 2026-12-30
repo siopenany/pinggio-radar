@@ -11,7 +11,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from uuid import uuid4
 
-from pinggio_radar import Pinggio, PinggioError
+from pinggio_radar import Pinggio, PinggioError, score_state
 
 from examples.export_matches import export
 
@@ -32,6 +32,37 @@ class ClientTests(unittest.TestCase):
         stub = patch("urllib.request.OpenerDirector.open", autospec=True)
         self.fetch = stub.start()
         self.addCleanup(stub.stop)
+
+    def test_previews_and_real_scores_in_lists_receipts_and_csv(self):
+        preview = dict(DATA["matches"][-1], score=99, body="Original text")
+        rows = [preview, dict(preview, score=0), DATA["matches"][3], {"title": "New"}]
+        states = ["preview", "preview", "scored", "unscored"]
+        self.assertEqual(list(map(score_state, rows)), states)
+        for value in (None, True, "0", float("inf"), float("nan")):
+            self.assertEqual(score_state({"score": value}), "unscored")
+        receipt = {"operation_id": ORDER, "status": "complete", "match": preview}
+        self.fetch.side_effect = [
+            Reply(json.dumps({"data": item}).encode())
+            for item in (rows, preview, receipt)
+        ]
+        result = self.api.list_matches()
+        self.assertEqual(result[2]["score"], 0)
+        self.assertEqual(result[3], rows[3])
+        for row in (
+            result[0],
+            result[1],
+            self.api.get_match(preview["key"]),
+            self.api.get_operation(ORDER)["match"],
+        ):
+            self.assertNotIn("score", row)
+            self.assertEqual(row["body"], preview["body"])
+            self.assertEqual(row["url"], preview["url"])
+        self.assertEqual(self.fetch.call_count, 3)
+        stream = io.StringIO()
+        export(rows, stream, with_status=True)
+        table = list(csv.DictReader(io.StringIO(stream.getvalue())))
+        self.assertEqual([r["score_state"] for r in table], states)
+        self.assertEqual([r["score"] for r in table], ["", "", "0", ""])
 
     def test_public_gets(self):
         cases = [

@@ -17,7 +17,9 @@ function run(...args) {
 test("default brief needs no credentials and shows the quoted request with its source", () => {
   const text = run("examples/brief.mjs");
   assert.match(text, /fictional workspace/);
-  assert.match(text, /5 posts · 4 scored · 1 unscored/);
+  assert.match(text, /5 posts · 4 scored · 1 preview · 0 unscored/);
+  assert.match(text, /Preview · Comparing documentation search/);
+  assert.match(text, /https:\/\/posts.example\/x\/59/);
   assert.match(text, /We need a changelog with private updates/);
   assert.match(text, /https:\/\/posts.example\/reddit\/41/);
   assert.doesNotMatch(text, /example-key/);

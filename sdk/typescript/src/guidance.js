@@ -1,5 +1,7 @@
 // Also imported by the dependency-free examples and MCP startup paths.
 // Construct messages locally. A response body or a post cannot supply a URL.
+import { cleanMatch } from "./scores.js";
+
 const keys = "https://pinggio.com/#integrations";
 const usage = "https://pinggio.com/#usage";
 
@@ -10,7 +12,7 @@ export function keyGuidance(code) {
     url: keys,
     message:
       code === "missing_key"
-        ? `Create a Pinggio API key at ${keys}\nNew workspaces get 50 free credits. Set PINGGIO_WORKSPACE_KEY privately in your client.`
+        ? `Create a Pinggio API key at ${keys}\nLeave both permissions off for reads. To save a radar or scan, choose Allow Radar actions through REST and MCP and set a daily limit.\nNew workspaces get 50 free credits. Set PINGGIO_WORKSPACE_KEY privately in your client.`
         : `Pinggio could not verify this key. Check the active key or replace an expired or revoked key at ${keys}\nUpdate PINGGIO_WORKSPACE_KEY in your client. Keep keys out of chat.`,
   };
 }
@@ -84,9 +86,10 @@ export function safeGuidance(hint, approved) {
 }
 
 /** An action may have a terminal receipt even when the request returned 200.
- * @param {{guidance?: unknown, action?: unknown, status?: unknown, credits?: unknown}} receipt
+ * @param {{guidance?: unknown, action?: unknown, status?: unknown, credits?: unknown, match?: {previewOnly?: boolean, score?: number}}} receipt
  * @param {unknown} [approved] */
 export function cleanReceipt(receipt, approved) {
+  if (receipt.match) cleanMatch(receipt.match);
   if (!Object.hasOwn(receipt, "guidance")) return;
   const hint =
     receipt.status === "failed" &&

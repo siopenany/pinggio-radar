@@ -10,12 +10,13 @@ Use Node.js 22.15+ and Python 3.11+. The test suite uses local samples, mocked H
 npm ci --ignore-scripts
 npm test
 npm run mcp:check
-python3 -m venv .venv
+python3.11 --version
+python3.11 -m venv .venv
 .venv/bin/python -m pip install ./sdk/python
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-After editing Python, reinstall the package before testing. For a quick source check on macOS or Linux, run `PYTHONPATH=sdk/python python3 -m unittest discover -s tests`.
+Substitute the name of your Python 3.11+ interpreter if it differs. After editing Python, reinstall the package before testing. For a quick source check on macOS or Linux, run `PYTHONPATH=sdk/python python3.11 -m unittest discover -s tests`.
 
 ## Before opening a pull request
 

@@ -13,6 +13,7 @@ import {
   safeGuidance,
   workspaceKey,
 } from "../sdk/typescript/src/guidance.js";
+import { cleanMatch } from "../sdk/typescript/src/scores.js";
 
 const manifest = JSON.parse(
   readFileSync(new URL("../spec/mcp.json", import.meta.url), "utf8"),
@@ -28,6 +29,19 @@ const allowed = new Set([
   "estimate_scan",
 ]);
 const actions = ["create_radar", "run_scan", "analyze_post", "draft_reply"];
+
+export const actionSetup =
+  "This workspace key needs Radar actions. Check Allow Radar actions through REST and MCP and the daily limit at https://pinggio.com/#integrations. Check pending operations before rotating your key.";
+
+// Discovery describes the key. Only an explicit local opt-in enables act().
+function grantedTools(tools) {
+  return actions.filter((name) => {
+    const entries = tools.filter((t) => t.name === name);
+    return (
+      entries.length === 1 && entries[0].annotations?.readOnlyHint === false
+    );
+  });
+}
 
 function connectTransport(live) {
   if (!live) {
@@ -77,7 +91,7 @@ export async function withRadar(
   if (typeof live !== "boolean") throw new TypeError("live must be a boolean");
   const transport = connectTransport(live);
   const client = new Client(
-    { name: "pinggio-radar", version: "0.2.1" },
+    { name: "pinggio-radar", version: "0.3.0" },
     { versionNegotiation: { mode: { pin: manifest.protocolVersions[0] } } },
   );
   try {
@@ -100,22 +114,20 @@ export async function withRadar(
     );
     if (safe.size !== allowed.size)
       throw new Error("Missing read-only Pinggio tools.");
+    const grantedActions = grantedTools(tools);
     const schemas = new Map();
     if (allowActions) {
       for (const name of actions) {
         const definition = manifest.actionTools.find((t) => t.name === name);
-        if (
-          !definition ||
-          !tools.some(
-            (t) => t.name === name && t.annotations?.readOnlyHint === false,
-          )
-        )
-          throw new Error("This workspace key needs Radar actions.");
+        if (!definition || !grantedActions.includes(name))
+          throw new Error(actionSetup);
         schemas.set(name, z.fromJSONSchema(definition.inputSchema));
       }
     }
     return await callback({
       names: [...safe],
+      grantedActions,
+      canEnableActions: grantedActions.length === actions.length,
       ...(allowActions && {
         actionNames: [...actions],
         async act(name, args) {
@@ -168,6 +180,8 @@ export async function withRadar(
           );
         if (name === "get_run" && args.kind === "operation")
           cleanReceipt(payload.data);
+        if (name === "list_matches") payload.data.forEach(cleanMatch);
+        if (name === "get_match") cleanMatch(payload.data);
         return payload;
       },
     });

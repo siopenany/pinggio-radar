@@ -16,28 +16,34 @@ The workspace can now import `@pinggio/radar`. To use the SDK in another project
 ```sh
 npm pack --workspace @pinggio/radar
 # From your app directory, point npm at the tarball you just created.
-npm install /path/to/pinggio-radar/pinggio-radar-0.2.1.tgz
+npm install /path/to/pinggio-radar/pinggio-radar-0.3.0.tgz
 ```
 
 ## Read saved results
 
-Supply a read-only key from [API Keys & MCP](https://pinggio.com/#integrations) as `PINGGIO_WORKSPACE_KEY` through a secret manager. Keep it out of browser bundles.
+Before creating a key in [API Keys & MCP](https://pinggio.com/#integrations), choose the access you need. Keep both permissions off for reads. To save a radar and run a scan, enable **Allow Radar actions through REST and MCP** and set a daily credit limit. The older REST-only scan option cannot save a radar. Store `PINGGIO_WORKSPACE_KEY` in a secret manager. Keep it out of browser bundles.
+
+One key is active per workspace. Check outstanding operations with their issuing key before rotating. Rotation immediately invalidates the old key. Reconnect each client after updating its secret.
 
 ```ts
-import { Pinggio, PinggioError, PinggioKeyError, type Match } from "@pinggio/radar";
+import { Pinggio, PinggioError, PinggioKeyError, scoreState, type Match } from "@pinggio/radar";
 
 try {
   const client = Pinggio.fromEnv({ timeoutMs: 30_000 });
   const posts: Match[] = await client.listMatches({ platform: "Reddit" });
-  const scored = posts.filter(post => typeof post.score === "number");
-  console.log(`${scored.length} of ${posts.length} posts have a score`);
+  const scored = posts.filter(post => scoreState(post) === "scored");
+  const previews = posts.filter(post => scoreState(post) === "preview");
+  console.log({
+    total: posts.length, scored: scored.length, previews: previews.length,
+    unscored: posts.length - scored.length - previews.length,
+  });
 } catch (error) {
   if (!(error instanceof PinggioError || error instanceof PinggioKeyError)) throw error;
   console.error(error.message);
 }
 ```
 
-These reads resolve to the `data` value in the [REST response](https://pinggio.com/openapi.json). Optional fields stay absent when unavailable. A score of `0` is a recorded score.
+These reads resolve to the `data` value in the [REST response](https://pinggio.com/openapi.json). `scoreState(post)` returns `"preview"` first for `previewOnly: true`, `"scored"` for a finite number including zero, and `"unscored"` otherwise. Lists, details and analysis receipts omit placeholder scores and retain the post text, evidence and source link when available.
 
 ### Help the user continue
 
@@ -68,7 +74,7 @@ For a key supplied at runtime use `new Pinggio(workspaceKey, { timeoutMs: 30_000
 
 ## Optional Radar actions
 
-In [API Keys & MCP](https://pinggio.com/#integrations), enable **Allow Radar actions through REST and MCP** when creating or rotating the key. Set a daily limit. Existing read-only and REST scan keys do not gain action access. Only enable writes in a trusted process.
+Set `allowActions: true` only in a trusted process. `client.actionsEnabled` reflects local opt-in. In the checkout, `npm run mcp:check -- --live` lists the key's MCP grants without spending credits. For an empty workspace, try the [guided first scan](https://github.com/siopenany/pinggio-radar/blob/main/examples/README.md) or build your own flow below.
 
 | Method | Fields in addition to `idempotency_key` | Effect |
 | --- | --- | --- |
@@ -109,5 +115,7 @@ export async function scanOnce(
 Every write returns an `Operation`. Use `getOperation(savedId)` with the issuing key to read it again for free. A successful scan includes `run_id` for `getRun`. A completed analysis can include `match`, and a completed draft can include `draft`. The receipt’s `credits` reports the settled charge when known.
 
 If an action times out, `PinggioError.operationId` retains the original UUID. For `pending`, check that same ID later. For an unclear outcome, `review`, `failed`, `expired`, HTTP 409 or a missing receipt, inspect the workspace before any further action. Never create a second order to check a first one. After a rate limit, honor `retryAfter` for the next read.
+
+After a completed scan, use `getRun(run_id)` to read `fresh` and `ids`. To browse saved records, call `listMatches({ monitor: monitor_id, platform })` then `getMatch(post.key)`. Compare keys with `ids` when reporting a single scan. A saved list can include earlier results and previews.
 
 Try the [brief example](https://github.com/siopenany/pinggio-radar/blob/main/examples/brief.mjs) offline with `npm run demo`.

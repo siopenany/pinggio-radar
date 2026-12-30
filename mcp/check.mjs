@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { withRadar } from "./client.mjs";
+import { actionSetup, withRadar } from "./client.mjs";
 import { safeGuidance } from "../sdk/typescript/src/guidance.js";
 
 const {
@@ -7,7 +7,7 @@ const {
 } = parseArgs({ options: { live: { type: "boolean", default: false } } });
 try {
   await withRadar(
-    async ({ names, read }) => {
+    async ({ names, grantedActions, canEnableActions, read }) => {
       console.log(
         (live ? "Hosted" : "Offline") +
           " · " +
@@ -16,7 +16,17 @@ try {
       );
       console.log(names.join(" · "));
       // The online check stops after discovery. Never print workspace records.
-      if (live) return;
+      if (live) {
+        console.log(
+          `Key grants ${grantedActions.length} Radar actions` +
+            (grantedActions.length ? " · " + grantedActions.join(" · ") : ""),
+        );
+        if (!canEnableActions) console.log(actionSetup);
+        console.log(
+          "Discovery only. Actions are disabled locally until you opt in. No workspace records read or credits spent.",
+        );
+        return;
+      }
       const {
         data: [radar],
       } = await read("list_monitors");
@@ -52,7 +62,7 @@ try {
   console.error(
     live
       ? (safeGuidance(error?.guidance)?.message ??
-          "Check your read-only workspace key and connection.")
+          "Check your workspace key and connection.")
       : "Local MCP check failed. Run npm ci and npm test.",
   );
   process.exitCode = 1;

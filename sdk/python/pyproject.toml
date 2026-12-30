@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pinggio-radar"
-version = "0.2.1"
+version = "0.3.0"
 description = "Python client for Pinggio with read-only defaults and opt-in Radar actions"
 readme = "README.md"
 license = "MIT"

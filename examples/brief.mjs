@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { safeGuidance, workspaceKey } from "../sdk/typescript/src/guidance.js";
+import { scoreState } from "../sdk/typescript/src/scores.js";
 
 const { values } = parseArgs({
   options: {
@@ -48,18 +49,15 @@ function source(url) {
 try {
   const rows = await posts();
   const ranked = rows
-    .filter((m) => Number.isFinite(m.score))
+    .filter((m) => scoreState(m) === "scored")
     .sort((a, b) => b.score - a.score);
+  const previews = rows.filter((m) => scoreState(m) === "preview").length;
+  const unscored = rows.length - ranked.length - previews;
   console.log(
     values.live ? "Pinggio · saved results" : "Pinggio · fictional workspace",
   );
   console.log(
-    rows.length +
-      " posts · " +
-      ranked.length +
-      " scored · " +
-      (rows.length - ranked.length) +
-      " unscored",
+    `${rows.length} posts · ${ranked.length} scored · ${previews} preview${previews === 1 ? "" : "s"} · ${unscored} unscored`,
   );
   for (const m of ranked.slice(0, 3)) {
     console.log(
@@ -76,12 +74,26 @@ try {
     const url = source(m.url);
     if (url) console.log("    " + url);
   }
-  if (!ranked.length)
-    console.log(
-      rows.length
-        ? "No scores yet. Review the saved originals."
-        : "No saved posts match those filters.",
-    );
+  if (previews || unscored) {
+    console.log("\nOther saved posts");
+    for (const post of rows
+      .filter((m) => scoreState(m) !== "scored")
+      .slice(0, 3)) {
+      const label = scoreState(post) === "preview" ? "Preview" : "No score yet";
+      console.log(
+        `${label} · ${line(post.title || post.body || "Untitled").slice(0, 140)}`,
+      );
+      const url = source(post.url);
+      if (url) console.log("    " + url);
+    }
+  }
+  if (!rows.length) {
+    console.log("No saved posts match those filters.");
+    if (values.live)
+      console.log(
+        "No scan started. See the first-scan guide in examples/README.md.",
+      );
+  }
 } catch (error) {
   const hint = safeGuidance(error?.guidance);
   if (hint) console.error(hint.message);

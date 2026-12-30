@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { cleanReceipt, safeGuidance } from "../sdk/typescript/src/guidance.js";
+import { cleanMatch } from "../sdk/typescript/src/scores.js";
 
 const json = (file) =>
   JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
@@ -55,7 +56,7 @@ function createServer(client, sample, allowActions = false) {
   const server = new McpServer(
     {
       name: sample ? "pinggio-radar-sample" : "pinggio-radar",
-      version: "0.2.1",
+      version: "0.3.0",
     },
     { capabilities: { tools: {} } },
   );
@@ -92,6 +93,8 @@ function createServer(client, sample, allowActions = false) {
             : await handlers[name](args);
           if (result.data === undefined)
             return failure("No record in the fictional workspace.");
+          if (name === "list_matches") result.data.forEach(cleanMatch);
+          if (name === "get_match") cleanMatch(result.data);
           if (action || (name === "get_run" && args.kind === "operation"))
             cleanReceipt(result.data, args.max_credits);
           const structuredContent = sample
