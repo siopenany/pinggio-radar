@@ -15,7 +15,7 @@ On Windows, use `.venv\Scripts\python.exe`. You can run `python3 examples/export
 
 ## Read saved results
 
-Set `PINGGIO_WORKSPACE_KEY` through your local secret manager. Obtain a read-only key in [API & MCP](https://pinggio.com/#integrations/mcp). Keep keys out of scripts and terminal history.
+Set `PINGGIO_WORKSPACE_KEY` through your local secret manager. Obtain a read-only key in [API Keys & MCP](https://pinggio.com/#integrations). Keep keys out of scripts and terminal history.
 
 ```python
 from pinggio_radar import Pinggio, PinggioError

@@ -383,7 +383,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "Pinggio workspace key",
-        "description": "Create a read-only key in API & MCP."
+        "description": "Create a read-only key in API Keys & MCP."
       }
     },
     "schemas": {

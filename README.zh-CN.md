@@ -51,7 +51,12 @@ node examples/brief.mjs --platform Reddit
 
 ## 连接自己的工作区
 
-通过邮箱验证码、GitHub 或 Google 登录。打开 [API & MCP](https://pinggio.com/#integrations/mcp)，使用已有工作区密钥，或选择 **Create key** 创建密钥。为这些客户端配置密钥时，保持扫描权限关闭。使用密钥管理工具向客户端进程提供 `PINGGIO_WORKSPACE_KEY`，不要写进代码或聊天记录。
+1. 用邮箱验证码、GitHub 或 Google 登录 Pinggio，在工作台左侧选择 [**API Keys & MCP**](https://pinggio.com/#integrations)。
+2. 在页面顶部的 **Pinggio API key** 卡片点击 **Create key**。保持默认只读即可。如果已保存这个工作区的密钥，可以直接复用。
+3. 离开页面前点击 **Copy key**，将密钥保存在密钥管理工具中，通过环境变量 `PINGGIO_WORKSPACE_KEY` 提供给客户端。不要将密钥写入代码或聊天记录。
+4. 如需连接 MCP，切换到 [**MCP** 标签页](https://pinggio.com/#integrations/mcp)，点击 **Test connection**。这一步只验证读取权限，不会启动扫描。
+
+每个工作区同时只有一把有效密钥，REST 和 MCP 共用，有效期 90 天。确认 **Rotate key** 后旧密钥立即失效，请同步更新客户端。确认 **Revoke** 后，使用该密钥的所有客户端都会失去访问权限。
 
 | 接入方式 | 可以做什么 |
 | --- | --- |

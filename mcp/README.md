@@ -28,7 +28,7 @@ Try asking *Which Release notes post mentions a renewal date? Quote the requirem
 
 ## Connect to Pinggio over HTTP
 
-[Create a read-only workspace key](https://pinggio.com/#integrations/mcp) and make `PINGGIO_WORKSPACE_KEY` available to your client through its environment or secret manager. Only give a client access if you trust it with the records in that workspace.
+Open [API Keys & MCP](https://pinggio.com/#integrations/mcp), choose **Create key** at the top and leave scan access off. Make `PINGGIO_WORKSPACE_KEY` available to your client through its environment or secret manager. Only give a client access if you trust it with the records in that workspace.
 
 The hosted endpoint is `https://pinggio.com/mcp` using Streamable HTTP. Merge the relevant entry into your existing settings. Leave the variable reference in place.
 

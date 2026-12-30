@@ -21,7 +21,7 @@ npm install /path/to/pinggio-radar/pinggio-radar-0.1.0.tgz
 
 ## Read saved results
 
-Supply a read-only key from [API & MCP](https://pinggio.com/#integrations/mcp) as `PINGGIO_WORKSPACE_KEY` through a secret manager. Keep it out of browser bundles.
+Supply a read-only key from [API Keys & MCP](https://pinggio.com/#integrations) as `PINGGIO_WORKSPACE_KEY` through a secret manager. Keep it out of browser bundles.
 
 ```ts
 import { Pinggio, PinggioError, type Match } from "@pinggio/radar";

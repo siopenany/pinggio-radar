@@ -51,7 +51,12 @@ The brief shows both posts with their saved scores, supporting quotes and fictio
 
 ## Connect your workspace
 
-Sign in with an email code, GitHub or Google. Open [API & MCP](https://pinggio.com/#integrations/mcp) and use your existing workspace key or choose **Create key**. Leave scan access off for these clients. Use your secret manager to supply `PINGGIO_WORKSPACE_KEY` to the client process. Keep it out of source code and chat.
+1. Sign in to Pinggio with an email code, GitHub or Google. Select [**API Keys & MCP**](https://pinggio.com/#integrations) in the workspace sidebar.
+2. In the **Pinggio API key** panel at the top, choose **Create key**. Leave scan access off. If you already saved a key for this workspace, reuse it.
+3. Choose **Copy key** before leaving the page. Store it in a secret manager and pass it to your client as `PINGGIO_WORKSPACE_KEY`. Keep it out of source code and chat.
+4. For MCP, open the [**MCP** tab](https://pinggio.com/#integrations/mcp) and choose **Test connection**. This checks read access without starting a scan.
+
+Each workspace has one active key, shared by REST and MCP. Keys expire after 90 days. **Rotate key** replaces the current key immediately after confirmation. **Revoke** disconnects all clients using it.
 
 | Integration | What you can do |
 | --- | --- |
