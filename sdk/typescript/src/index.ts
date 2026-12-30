@@ -1,3 +1,14 @@
+import {
+  cleanReceipt,
+  creditGuidance,
+  keyGuidance,
+  shortfall,
+  workspaceKey as checkedKey,
+} from "./guidance.js";
+export { PinggioKeyError, creditGuidance } from "./guidance.js";
+export type CreditGuidance = NonNullable<ReturnType<typeof creditGuidance>>;
+export type Guidance = CreditGuidance | ReturnType<typeof keyGuidance>;
+
 /** Public data shapes returned by the hosted Pinggio workspace API. */
 export interface Radar {
   id: string;
@@ -107,6 +118,7 @@ export interface DraftRequest extends PostRequest {
 }
 
 export interface Operation {
+  guidance?: CreditGuidance;
   operation_id: string;
   action: "create_radar" | "run_scan" | "analyze_post" | "draft_reply";
   status: "pending" | "complete" | "failed" | "review" | "expired";
@@ -133,6 +145,7 @@ export class PinggioError extends Error {
     readonly status?: number,
     readonly retryAfter?: string,
     readonly operationId?: string,
+    readonly guidance?: Guidance,
   ) {
     super(message);
   }
@@ -180,12 +193,7 @@ export class Pinggio {
   readonly #allowActions: boolean;
 
   constructor(workspaceKey: string, options: ClientOptions = {}) {
-    if (
-      typeof workspaceKey !== "string" ||
-      !/^[\x21-\x7e]+$/.test(workspaceKey)
-    ) {
-      throw new TypeError("Provide a Pinggio workspace key without whitespace");
-    }
+    this.#key = checkedKey(workspaceKey);
     if (
       options.allowActions !== undefined &&
       typeof options.allowActions !== "boolean"
@@ -201,16 +209,10 @@ export class Pinggio {
     ) {
       throw new RangeError("timeoutMs must be a positive 32-bit integer");
     }
-    this.#key = workspaceKey;
   }
 
   static fromEnv(options: ClientOptions = {}): Pinggio {
-    const key = process.env.PINGGIO_WORKSPACE_KEY;
-    if (!key)
-      throw new TypeError(
-        "Set PINGGIO_WORKSPACE_KEY before reading a workspace",
-      );
-    return new Pinggio(key, options);
+    return new Pinggio(process.env.PINGGIO_WORKSPACE_KEY ?? "", options);
   }
 
   listMonitors(): Promise<Radar[]> {
@@ -265,6 +267,7 @@ export class Pinggio {
         undefined,
         saved,
       );
+    cleanReceipt(result);
     return result;
   }
 
@@ -325,15 +328,22 @@ export class Pinggio {
         !result.status
       )
         throw new PinggioError("Unexpected Pinggio receipt");
+      cleanReceipt(
+        result,
+        "max_credits" in body ? body.max_credits : undefined,
+      );
       return result;
     } catch (err) {
       if (!(err instanceof PinggioError)) throw err;
       throw new PinggioError(
-        err.message +
-          ". Check the original operation ID before taking any further action.",
+        err.guidance?.code === "insufficient_credits"
+          ? err.message
+          : err.message +
+              "\nCheck the original operation ID before taking any further action.",
         err.status,
         err.retryAfter,
         id,
+        err.guidance,
       );
     }
   }
@@ -370,11 +380,30 @@ export class Pinggio {
       );
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
+      let guidance: Guidance | undefined;
+      if (response.status === 401) guidance = keyGuidance("invalid_key");
+      if (
+        action &&
+        (path === "analyses" || path === "replies" || path === "checks") &&
+        "max_credits" in action.body &&
+        [400, 402].includes(response.status)
+      ) {
+        try {
+          const error = await response.json();
+          if (error && typeof error === "object" && "guidance" in error)
+            guidance = shortfall(error.guidance, action.body.max_credits);
+        } catch {
+          // Malformed responses are not evidence of a balance problem.
+        }
+      }
+      if (!response.bodyUsed) await response.body?.cancel().catch(() => {});
+      const retry = response.headers.get("retry-after");
       throw new PinggioError(
-        "Pinggio returned HTTP " + response.status,
+        guidance?.message ?? "Pinggio returned HTTP " + response.status,
         response.status,
-        response.headers.get("retry-after") ?? undefined,
+        retry && /^\d{1,10}$/.test(retry) ? retry : undefined,
+        undefined,
+        guidance,
       );
     }
 

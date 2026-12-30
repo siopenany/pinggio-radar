@@ -1,6 +1,21 @@
 # Examples
 
-Run these commands from the repository root. Both scripts default to [workspace.json](workspace.json) even if a workspace key exists. Example posts, scores and costs are fictional.
+Run these commands from the repository root. The scripts default to [workspace.json](workspace.json) even if a workspace key exists. Example posts, scores and costs are fictional.
+
+## Check affordability without placing an order
+
+```sh
+node examples/quote.mjs
+node examples/quote.mjs --low-balance
+```
+
+The second command shows a fictional 10-credit scan with 3 credits available. It prints the [Buy credits](https://pinggio.com/#usage) link without opening checkout. To check a real quote, build the SDK, [create a read-only key](https://pinggio.com/#integrations), then set `PINGGIO_WORKSPACE_KEY` privately. Use your own radar ID and platform.
+
+```sh
+node examples/quote.mjs --live --monitor YOUR_RADAR_UUID --platform Reddit
+```
+
+This reads one quote and one balance. It cannot submit a scan. If Pinggio rejects the key, check the active key in [API Keys & MCP](https://pinggio.com/#integrations), update your client's secret and reconnect. Rotation invalidates the previous key. The CSV script writes errors to stderr so they stay out of your export.
 
 ## Shortlist saved requests
 

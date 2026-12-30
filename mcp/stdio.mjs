@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createSampleServer, createWorkspaceServer } from "./server.mjs";
+import { safeGuidance, workspaceKey } from "../sdk/typescript/src/guidance.js";
 
 const {
   values: { live, "allow-actions": allowActions },
@@ -17,12 +18,14 @@ if (allowActions && !live) {
   process.exitCode = 1;
 } else if (live) {
   try {
+    workspaceKey(process.env.PINGGIO_WORKSPACE_KEY);
     const { Pinggio } = await import("@pinggio/radar");
     const client = Pinggio.fromEnv({ allowActions });
     serveStdio(() => createWorkspaceServer(client, { allowActions }));
-  } catch {
+  } catch (error) {
     console.error(
-      "Build the SDK and set PINGGIO_WORKSPACE_KEY before using --live.",
+      safeGuidance(error?.guidance)?.message ??
+        "Build the TypeScript SDK before using --live.",
     );
     process.exitCode = 1;
   }

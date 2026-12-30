@@ -13,6 +13,11 @@
   <a href="https://pinggio.com/developers/api">REST API</a> ·
   <a href="https://pinggio.com/developers/mcp">MCP</a>
 </p>
+<p align="center">
+  <a href="https://pinggio.com/#integrations"><strong>Create API key</strong></a> ·
+  50 free credits per new workspace ·
+  <a href="https://pinggio.com/#usage">Buy credits</a>
+</p>
 
 [Pinggio](https://pinggio.com/) is an AI-powered customer discovery platform. It helps founders and growth teams find potential customers in public conversations on Reddit, X, Hacker News and more. Look for people asking for recommendations, comparing tools or considering a switch.
 
@@ -148,7 +153,7 @@ Ask your assistant to **save a paused radar for people comparing changelog tools
 This example only reads data. It also works with a read-only key. Choose the radar and platform you want before approving a scan.
 
 ```ts
-import { Pinggio } from "@pinggio/radar";
+import { Pinggio, creditGuidance } from "@pinggio/radar";
 
 const client = Pinggio.fromEnv();
 const { available, held, prices } = await client.getBalance();
@@ -158,8 +163,12 @@ const source = radar?.sources[0];
 if (radar && source) {
   const quote = await client.estimateScan(radar.id, source.platform);
   console.log(radar.name, quote.platform, quote.max_credits);
+  const hint = creditGuidance(quote.max_credits, available);
+  if (hint) console.log("Buy credits", hint.url);
 }
 ```
+
+Try `node examples/quote.mjs --low-balance` offline. The example compares a 10-credit quote with 3 available credits and shows the funding link. It never submits a scan.
 
 ### Allow actions only when needed
 
@@ -173,6 +182,17 @@ if (radar && source) {
 **No key is bundled.** Real workspaces use a Pinggio key and the same credit balance as the web app. You do not need a supplier account. New workspaces receive **50 credits once**. [Buy credits in Pinggio](https://pinggio.com/#usage) when needed, starting at $10 for 1,000 credits. Reading and quoting are free.
 
 Each platform delivers original posts first. AI scores and supporting quotes can follow later. Automatic scoring is included. Empty, duplicate-only and failed scans cost zero. Check [current rates](https://pinggio.com/#pricing) and read the final receipt for the actual charge.
+
+### If you get stuck
+
+| What you see | Next step |
+| --- | --- |
+| Missing workspace key | [Create an API key](https://pinggio.com/#integrations) and set `PINGGIO_WORKSPACE_KEY` in your client’s secret manager. Offline examples need no key. |
+| Key rejected or expired (401) | Check the active key in [API Keys & MCP](https://pinggio.com/#integrations). Replace it if needed, update all affected clients and reconnect. Never paste the key into a chat or issue. |
+| Insufficient credits | Compare the required amount with the available balance. [Buy credits](https://pinggio.com/#usage) if needed. Existing records remain readable. |
+| Permission denied, spending cap or timeout | Check permissions or limits. If an order may already exist, read its original UUID. A missing receipt does not prove that submission failed. |
+
+Check `guidance` on a failed scan receipt or an SDK error. It can contain a safe link and the amounts involved. After funding, check the original operation and refresh the quote. Wait for explicit approval before starting a new paid action. The client never retries a payment or opens checkout on its own.
 
 ## Open source
 

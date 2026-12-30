@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { cleanReceipt, safeGuidance } from "../sdk/typescript/src/guidance.js";
 
 const json = (file) =>
   JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
@@ -16,8 +17,12 @@ function page(rows, { offset = 0, limit = 25 }) {
   };
 }
 
-function failure(text) {
-  return { isError: true, content: [{ type: "text", text }] };
+function failure(text, guidance) {
+  return {
+    isError: true,
+    content: [{ type: "text", text }],
+    ...(guidance && { structuredContent: { guidance } }),
+  };
 }
 
 // Capability names are pinned here, independent of the discovery document.
@@ -50,7 +55,7 @@ function createServer(client, sample, allowActions = false) {
   const server = new McpServer(
     {
       name: sample ? "pinggio-radar-sample" : "pinggio-radar",
-      version: "0.2.0",
+      version: "0.2.1",
     },
     { capabilities: { tools: {} } },
   );
@@ -87,6 +92,8 @@ function createServer(client, sample, allowActions = false) {
             : await handlers[name](args);
           if (result.data === undefined)
             return failure("No record in the fictional workspace.");
+          if (action || (name === "get_run" && args.kind === "operation"))
+            cleanReceipt(result.data, args.max_credits);
           const structuredContent = sample
             ? { ...result, sample: true }
             : result;
@@ -96,7 +103,18 @@ function createServer(client, sample, allowActions = false) {
               { type: "text", text: JSON.stringify(structuredContent) },
             ],
           };
-        } catch {
+        } catch (error) {
+          const hint = safeGuidance(
+            error?.guidance,
+            action ? args.max_credits : undefined,
+          );
+          if (hint) {
+            const check =
+              action && hint.code !== "insufficient_credits"
+                ? "\nCheck the original UUID with get_run (kind=operation). Do not submit again."
+                : "";
+            return failure(hint.message + check, hint);
+          }
           return failure(
             action
               ? "Action not confirmed. Check the original UUID with get_run (kind=operation). Do not submit again."

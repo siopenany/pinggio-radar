@@ -10,18 +10,29 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .guidance import (
+    Guidance,
+    PinggioKeyError,
+    credit_guidance,
+    key_guidance,
+    shortfall,
+)
+
 __all__ = [
     "Balance",
+    "Guidance",
     "Insights",
     "Match",
     "Operation",
     "Pinggio",
     "PinggioError",
+    "PinggioKeyError",
     "Prices",
     "Radar",
     "Run",
     "ScanQuote",
     "Usage",
+    "credit_guidance",
 ]
 
 
@@ -111,6 +122,21 @@ class Operation(TypedDict):
     draft: NotRequired[str]
     reused: NotRequired[bool]
     match: NotRequired[Match]
+    guidance: NotRequired[Guidance]
+
+
+def _clean_receipt(receipt: Operation, approved: object = None) -> Operation:
+    raw = receipt.pop("guidance", None)
+    if (
+        receipt.get("status") == "failed"
+        and receipt.get("action") == "run_scan"
+        and receipt.get("credits") == 0
+        and not isinstance(receipt.get("credits"), bool)
+    ):
+        hint = shortfall(raw, approved)
+        if hint:
+            receipt["guidance"] = hint
+    return receipt
 
 
 class Insights(TypedDict):
@@ -132,11 +158,13 @@ class PinggioError(Exception):
         status: int | None = None,
         retry_after: str | None = None,
         operation_id: str | None = None,
+        guidance: Guidance | None = None,
     ):
         super().__init__(message)
         self.status = status
         self.retry_after = retry_after
         self.operation_id = operation_id
+        self.guidance = guidance
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -175,10 +203,12 @@ class Pinggio:
     def __init__(
         self, workspace_key: str, *, timeout: float = 30, allow_actions: bool = False
     ):
+        if not workspace_key:
+            raise PinggioKeyError("missing_key")
         if not isinstance(workspace_key, str) or not re.fullmatch(
             r"[\x21-\x7e]+", workspace_key
         ):
-            raise ValueError("Provide a Pinggio workspace key without whitespace")
+            raise PinggioKeyError("invalid_key")
         if isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be a positive number")
         if not isinstance(allow_actions, bool):
@@ -190,9 +220,7 @@ class Pinggio:
 
     @classmethod
     def from_env(cls, *, timeout: float = 30, allow_actions: bool = False) -> Self:
-        key = os.environ.get("PINGGIO_WORKSPACE_KEY")
-        if not key:
-            raise ValueError("Set PINGGIO_WORKSPACE_KEY before reading a workspace")
+        key = os.environ.get("PINGGIO_WORKSPACE_KEY", "")
         return cls(key, timeout=timeout, allow_actions=allow_actions)
 
     def list_monitors(self) -> list[Radar]:
@@ -239,7 +267,7 @@ class Pinggio:
         result = cast(Operation, self.__request("operations/" + saved))
         if result.get("operation_id") != saved or not result.get("status"):
             raise PinggioError("Unexpected Pinggio receipt", operation_id=saved)
-        return result
+        return _clean_receipt(result)
 
     def create_radar(
         self,
@@ -360,13 +388,17 @@ class Pinggio:
                 or not result.get("status")
             ):
                 raise PinggioError("Unexpected Pinggio receipt")
-            return result
+            return _clean_receipt(result, body.get("max_credits"))
         except PinggioError as exc:
+            message = str(exc)
+            if not exc.guidance or exc.guidance["code"] != "insufficient_credits":
+                message += "\nCheck the original operation ID before taking any further action."
             raise PinggioError(
-                f"{exc}. Check the original operation ID before taking any further action.",
+                message,
                 exc.status,
                 exc.retry_after,
                 operation_id,
+                exc.guidance,
             ) from None
 
     def __request(
@@ -395,11 +427,26 @@ class Pinggio:
                 status = response.status
                 payload = json.load(response)
         except HTTPError as exc:
+            hint = key_guidance("invalid_key") if exc.code == 401 else None
+            if (
+                exc.code in (400, 402)
+                and body is not None
+                and "max_credits" in body
+                and path in ("checks", "analyses", "replies")
+            ):
+                try:
+                    problem = json.loads(exc.read(8192))
+                    if isinstance(problem, dict):
+                        hint = shortfall(problem.get("guidance"), body["max_credits"])
+                except (ValueError, OSError, HTTPException, RecursionError):
+                    pass
             exc.close()
+            retry = exc.headers.get("Retry-After") if exc.headers else None
             raise PinggioError(
-                f"Pinggio returned HTTP {exc.code}",
+                hint["message"] if hint else f"Pinggio returned HTTP {exc.code}",
                 exc.code,
-                exc.headers.get("Retry-After"),
+                retry if retry and re.fullmatch(r"[0-9]{1,10}", retry) else None,
+                guidance=hint,
             ) from None
         except (URLError, HTTPException, OSError) as exc:
             timed_out = isinstance(getattr(exc, "reason", exc), TimeoutError)

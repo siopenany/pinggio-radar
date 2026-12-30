@@ -25,6 +25,10 @@ fi
 
 Repeat with your preferred skill name or use your client's installation process. Keep workspace keys in the MCP client environment. Skills do not require credentials in their files.
 
+## Connecting a live workspace
+
+If you have no key, [create a read-only key](https://pinggio.com/#integrations). If it expires, update `PINGGIO_WORKSPACE_KEY` privately and reconnect. Never paste a key into a prompt. These skills can review saved results even at zero balance. If a separate paid action reports a verified shortfall, the assistant can show the amount and the [Buy credits](https://pinggio.com/#usage) link. Funding an account never authorizes a new order.
+
 ## Check the sample answer
 
 The author of *Moving off our changelog tool* names a March renewal and needs private updates. The author of *Fixing a broken changelog link* needs CSS help. A useful review preserves that distinction and cites each source. It should label missing evidence, leave a missing score unknown and avoid contacting either author.

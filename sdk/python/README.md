@@ -18,18 +18,24 @@ On Windows, use `.venv\Scripts\python.exe`. You can run `python3 examples/export
 Set `PINGGIO_WORKSPACE_KEY` through your local secret manager. Obtain a read-only key in [API Keys & MCP](https://pinggio.com/#integrations). Keep keys out of scripts and terminal history.
 
 ```python
-from pinggio_radar import Pinggio, PinggioError
+from pinggio_radar import Pinggio, PinggioError, PinggioKeyError
 
-client = Pinggio.from_env(timeout=30)
 try:
+    client = Pinggio.from_env(timeout=30)
     posts = client.list_matches(platform="Reddit")
     scored = [p for p in posts if "score" in p]
     print(f"{len(scored)} of {len(posts)} posts have a score")
-except PinggioError as error:
-    print("Workspace read failed", error.status)
+except (PinggioError, PinggioKeyError) as error:
+    print(str(error))
 ```
 
 The methods return the value of `data` in the [REST response](https://pinggio.com/openapi.json). Lists are ordinary Python lists and records are typed dictionaries. Keep unknown values separate from a recorded score of zero.
+
+### Help the user continue
+
+Check `error.guidance` or a failed scan's `receipt.get("guidance")`. Use its `message` and `url` in your app. The SDK builds both locally. A missing key points to [Create key](https://pinggio.com/#integrations). A rejected, expired or revoked key points to the same page to check the active key, update `PINGGIO_WORKSPACE_KEY` and reconnect.
+
+For `insufficient_credits`, show `required_credits` and `available_credits` alongside [Buy credits](https://pinggio.com/#usage). For a read-only preview, call `credit_guidance(quote["max_credits"], balance["available"])`. It returns `None` without a shortfall. A spending limit, permission denial or timeout is not a funding request. Top-ups do not grant approval to submit an action.
 
 | Method | Returns |
 | --- | --- |

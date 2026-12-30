@@ -1,6 +1,7 @@
 // Use offline data unless the user explicitly asks for their own saved results.
 import { readFileSync } from "node:fs";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { safeGuidance, workspaceKey } from "../sdk/typescript/src/guidance.js";
 
 const { values } = parseArgs({
   options: {
@@ -12,6 +13,7 @@ const { values } = parseArgs({
 
 async function posts() {
   if (values.live) {
+    workspaceKey(process.env.PINGGIO_WORKSPACE_KEY);
     const { Pinggio } = await import("@pinggio/radar");
     return Pinggio.fromEnv().listMatches({
       monitor: values.monitor,
@@ -81,14 +83,13 @@ try {
         : "No saved posts match those filters.",
     );
 } catch (error) {
-  if (error?.code === "ERR_MODULE_NOT_FOUND")
+  const hint = safeGuidance(error?.guidance);
+  if (hint) console.error(hint.message);
+  else if (error?.code === "ERR_MODULE_NOT_FOUND")
     console.error("Install and build the TypeScript SDK before using --live.");
-  else if (!process.env.PINGGIO_WORKSPACE_KEY)
-    console.error("Set PINGGIO_WORKSPACE_KEY for --live.");
   else
     console.error(
-      "Could not read the workspace. Check your key and filters.",
-      error?.status || "",
+      "Could not read the workspace. Check your connection and filters.",
     );
   process.exitCode = 1;
 }

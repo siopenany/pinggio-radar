@@ -69,7 +69,12 @@ def main():
         try:
             from pinggio_radar import Pinggio, PinggioError
         except ImportError:
-            parser.exit(1, "Install the Python SDK before using --live.\n")
+            parser.exit(
+                1,
+                "Install the Python SDK before using --live.\n"
+                "Create a Pinggio API key at https://pinggio.com/#integrations\n"
+                "Set PINGGIO_WORKSPACE_KEY privately in your client.\n",
+            )
         try:
             rows = Pinggio.from_env().list_matches(
                 platform=args.platform, monitor=args.monitor

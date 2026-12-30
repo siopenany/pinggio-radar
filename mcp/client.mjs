@@ -4,8 +4,15 @@ import { fileURLToPath } from "node:url";
 import {
   Client,
   StreamableHTTPClientTransport,
+  UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import {
+  cleanReceipt,
+  keyGuidance,
+  safeGuidance,
+  workspaceKey,
+} from "../sdk/typescript/src/guidance.js";
 
 const manifest = JSON.parse(
   readFileSync(new URL("../spec/mcp.json", import.meta.url), "utf8"),
@@ -31,13 +38,30 @@ function connectTransport(live) {
     });
   }
 
-  const key = process.env.PINGGIO_WORKSPACE_KEY;
-  if (!key || !/^[\x21-\x7e]+$/.test(key)) {
-    throw new Error("Set PINGGIO_WORKSPACE_KEY for --live.");
-  }
+  const key = workspaceKey(process.env.PINGGIO_WORKSPACE_KEY);
   return new StreamableHTTPClientTransport(new URL("https://pinggio.com/mcp"), {
     authProvider: { token: async () => key },
     requestInit: { redirect: "error", credentials: "omit" },
+  });
+}
+
+function clientError(error, action) {
+  const hint =
+    error instanceof UnauthorizedError || error?.status === 401
+      ? keyGuidance("invalid_key")
+      : safeGuidance(error?.guidance, action?.max_credits);
+  const fallback = action
+    ? "Check the original UUID with get_run (kind=operation). Do not submit again."
+    : "Could not read Pinggio. Check your connection and workspace permissions.";
+  const message = hint
+    ? hint.message +
+      (action && hint.code !== "insufficient_credits" ? "\n" + fallback : "")
+    : action
+      ? "Action not confirmed. " + fallback
+      : fallback;
+  return Object.assign(new Error(message), {
+    ...(hint && { guidance: hint }),
+    ...(action && { operationId: action.idempotency_key }),
   });
 }
 
@@ -53,12 +77,17 @@ export async function withRadar(
   if (typeof live !== "boolean") throw new TypeError("live must be a boolean");
   const transport = connectTransport(live);
   const client = new Client(
-    { name: "pinggio-radar", version: "0.2.0" },
+    { name: "pinggio-radar", version: "0.2.1" },
     { versionNegotiation: { mode: { pin: manifest.protocolVersions[0] } } },
   );
   try {
-    await client.connect(transport);
-    const { tools } = await client.listTools();
+    let tools;
+    try {
+      await client.connect(transport);
+      ({ tools } = await client.listTools());
+    } catch (error) {
+      throw clientError(error);
+    }
     const safe = new Set(
       tools
         .filter(
@@ -94,33 +123,37 @@ export async function withRadar(
           if (!validated?.success)
             throw new TypeError("Invalid action, approval or UUID.");
           // A dropped connection may follow a successful commit. Never submit twice.
+          let result;
           try {
-            const result = await client.callTool({
+            result = await client.callTool({
               name,
               arguments: validated.data,
             });
-            const payload = result.structuredContent;
-            if (
-              result.isError ||
-              payload?.data?.action !== name ||
-              !payload.data.status ||
-              payload.data.operation_id !==
-                validated.data.idempotency_key.toLowerCase()
-            )
-              throw new Error();
-            return payload;
-          } catch {
-            throw new Error(
-              "Action not confirmed. Check the original UUID with get_run (kind=operation). Do not submit again.",
-            );
+          } catch (error) {
+            throw clientError(error, validated.data);
           }
+          const payload = result.structuredContent;
+          if (result.isError) throw clientError(payload, validated.data);
+          if (
+            payload?.data?.action !== name ||
+            !payload.data.status ||
+            payload.data.operation_id !==
+              validated.data.idempotency_key.toLowerCase()
+          )
+            throw clientError(undefined, validated.data);
+          cleanReceipt(payload.data, validated.data.max_credits);
+          return payload;
         },
       }),
       async read(name, args = {}) {
         if (!safe.has(name)) throw new Error("Unknown Pinggio read.");
-        const result = await client.callTool({ name, arguments: args });
-        if (result.isError)
-          throw new Error("Pinggio could not read the requested record.");
+        let result;
+        try {
+          result = await client.callTool({ name, arguments: args });
+        } catch (error) {
+          throw clientError(error);
+        }
+        if (result.isError) throw clientError(result.structuredContent);
         const payload = result.structuredContent;
         if (!payload || !Object.hasOwn(payload, "data"))
           throw new Error("Missing Pinggio result.");
@@ -133,6 +166,8 @@ export async function withRadar(
           throw new Error(
             "Unexpected Pinggio receipt. Check the original UUID.",
           );
+        if (name === "get_run" && args.kind === "operation")
+          cleanReceipt(payload.data);
         return payload;
       },
     });

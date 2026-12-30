@@ -16,7 +16,7 @@ The workspace can now import `@pinggio/radar`. To use the SDK in another project
 ```sh
 npm pack --workspace @pinggio/radar
 # From your app directory, point npm at the tarball you just created.
-npm install /path/to/pinggio-radar/pinggio-radar-0.2.0.tgz
+npm install /path/to/pinggio-radar/pinggio-radar-0.2.1.tgz
 ```
 
 ## Read saved results
@@ -24,20 +24,26 @@ npm install /path/to/pinggio-radar/pinggio-radar-0.2.0.tgz
 Supply a read-only key from [API Keys & MCP](https://pinggio.com/#integrations) as `PINGGIO_WORKSPACE_KEY` through a secret manager. Keep it out of browser bundles.
 
 ```ts
-import { Pinggio, PinggioError, type Match } from "@pinggio/radar";
+import { Pinggio, PinggioError, PinggioKeyError, type Match } from "@pinggio/radar";
 
-const client = Pinggio.fromEnv({ timeoutMs: 30_000 });
 try {
+  const client = Pinggio.fromEnv({ timeoutMs: 30_000 });
   const posts: Match[] = await client.listMatches({ platform: "Reddit" });
   const scored = posts.filter(post => typeof post.score === "number");
   console.log(`${scored.length} of ${posts.length} posts have a score`);
 } catch (error) {
-  if (!(error instanceof PinggioError)) throw error;
-  console.error("Workspace read failed", error.status);
+  if (!(error instanceof PinggioError || error instanceof PinggioKeyError)) throw error;
+  console.error(error.message);
 }
 ```
 
 These reads resolve to the `data` value in the [REST response](https://pinggio.com/openapi.json). Optional fields stay absent when unavailable. A score of `0` is a recorded score.
+
+### Help the user continue
+
+Check `error.guidance` or a failed scan's `receipt.guidance`. Use its `message` and `url` in your app. The SDK builds both locally. A missing key points to [Create key](https://pinggio.com/#integrations). A rejected, expired or revoked key points to the same page to check the active key, update `PINGGIO_WORKSPACE_KEY` and reconnect.
+
+For `insufficient_credits`, show `required_credits` and `available_credits` alongside [Buy credits](https://pinggio.com/#usage). For a read-only preview, call `creditGuidance(quote.max_credits, balance.available)`. It returns `undefined` without a shortfall. A spending limit, permission denial or timeout is not a funding request. Top-ups do not grant approval to submit an action.
 
 | Method | Resolves to |
 | --- | --- |

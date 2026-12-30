@@ -13,6 +13,11 @@
   <a href="https://pinggio.com/developers/api">REST API</a> ·
   <a href="https://pinggio.com/developers/mcp">MCP</a>
 </p>
+<p align="center">
+  <a href="https://pinggio.com/#integrations"><strong>创建 API Key</strong></a> ·
+  新工作区送 50 Credits ·
+  <a href="https://pinggio.com/#usage">购买 Credits</a>
+</p>
 
 [Pinggio](https://pinggio.com/) 是一个 AI 驱动的潜在客户发现平台。它帮助创业者和增长团队从 Reddit、X、Hacker News 等平台的公开讨论中，找到正在征求推荐、比较产品或考虑更换工具的人。
 
@@ -148,7 +153,7 @@ npm run mcp:check
 下方示例使用只读密钥即可运行。它只读取第一条监控的首个平台报价。授权扫描前，请核对实际目标。
 
 ```python
-from pinggio_radar import Pinggio
+from pinggio_radar import Pinggio, credit_guidance
 
 client = Pinggio.from_env()
 balance = client.get_balance()
@@ -159,7 +164,12 @@ if radars and radars[0]["sources"]:
     platform = radar["sources"][0]["platform"]
     quote = client.estimate_scan(radar["id"], platform)
     print(radar["name"], platform, quote["max_credits"])
+    hint = credit_guidance(quote["max_credits"], balance["available"])
+    if hint:
+        print("购买 Credits", hint["url"])
 ```
+
+运行 `node examples/quote.mjs --low-balance` 可以离线体验。示例中的扫描需要 10 Credits，可用余额为 3 Credits，程序会显示充值链接，全程不会发起扫描。
 
 ### 按需授权操作
 
@@ -173,6 +183,17 @@ if radars and radars[0]["sources"]:
 **仓库不内置密钥。** 连接真实工作区使用自己的 Pinggio 密钥，网站、SDK 和 MCP 共用余额，无需开通供应商账号。新工作区一次性获得 **50 Credits**，余额不足时可以[在 Pinggio 购买 Credits](https://pinggio.com/#usage)，最低 10 美元可获得 1,000 Credits。查询和估价免费。
 
 各平台先交付原帖，再补充 AI 评分和原文证据。自动评分已包含在扫描费用中。空结果、全部重复或扫描失败不收费。查看[当前价格](https://pinggio.com/#pricing)，实际扣费以最终回执为准。
+
+### 遇到提示怎么办
+
+| 提示 | 下一步 |
+| --- | --- |
+| 尚未配置 Key | [创建 API Key](https://pinggio.com/#integrations)，在客户端的密钥管理器中设置 `PINGGIO_WORKSPACE_KEY`。离线示例无需 Key。 |
+| Key 无效或过期（401） | 前往 [API Keys & MCP](https://pinggio.com/#integrations) 核对当前有效的 Key。需要时再轮换，更新所有相关客户端并重新连接。请勿将 Key 发到聊天或 Issue 中。 |
+| Credits 不足 | 对照本次所需与当前可用额度，按需[购买 Credits](https://pinggio.com/#usage)。余额为零仍可查看已有结果。 |
+| 权限不足、达到消费上限或请求超时 | 检查授权和限额。若订单状态不明，使用原 UUID 查询。查不到回执时也不要直接重发。 |
+
+扫描失败时可查看回执中的 `guidance`，SDK 异常也可能带有这个字段，提供官方入口和相关额度。充值后先核实原操作状态，重新获取报价。只有用户再次确认，才能发起新的付费操作。客户端不会自动打开支付页面或重试扣费。
 
 ## 开源范围
 

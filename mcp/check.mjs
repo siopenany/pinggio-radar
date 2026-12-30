@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { withRadar } from "./client.mjs";
+import { safeGuidance } from "../sdk/typescript/src/guidance.js";
 
 const {
   values: { live },
@@ -47,10 +48,11 @@ try {
     },
     { live },
   );
-} catch {
+} catch (error) {
   console.error(
     live
-      ? "Check your read-only workspace key and connection."
+      ? (safeGuidance(error?.guidance)?.message ??
+          "Check your read-only workspace key and connection.")
       : "Local MCP check failed. Run npm ci and npm test.",
   );
   process.exitCode = 1;
