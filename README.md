@@ -1,74 +1,69 @@
-![Pinggio Radar — Open tools for customer discovery](assets/radar.svg)
-
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> &nbsp; / &nbsp;
-  <a href="https://pinggio.com/developers/api">API</a> · <a href="https://pinggio.com/developers/mcp">MCP</a> · <a href="LICENSE">MIT</a>
+  <a href="https://pinggio.com/"><img src="assets/pinggio.svg" width="58" height="58" alt="Pinggio"></a>
+</p>
+<h1 align="center">Pinggio Radar</h1>
+<p align="center"><strong>Find customers already looking for what you build.</strong></p>
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+<p align="center">
+  <a href="https://pinggio.com/">Website</a> ·
+  <a href="https://pinggio.com/#pricing">Pricing</a> ·
+  <a href="https://pinggio.com/developers">Developers</a> ·
+  <a href="https://pinggio.com/developers/api">REST API</a> ·
+  <a href="https://pinggio.com/developers/mcp">MCP</a>
 </p>
 
-# Pinggio Radar
+[Pinggio](https://pinggio.com/) is an AI-powered customer discovery platform. It helps founders and growth teams find potential customers in public conversations on Reddit, X, Hacker News and more. Look for people asking for recommendations, comparing tools or considering a switch.
 
-**Find the people asking for what you build.** Turn conversations saved in [Pinggio](https://pinggio.com/) into a shortlist with the author's exact words and a link to the original post.
+**Pinggio Radar is the open-source toolkit for Pinggio.** Bring saved conversations into your app, export them for research or ask an AI assistant to shortlist potential customers. Check each recommendation against the author's own words and the original post.
 
-Use the TypeScript and Python SDKs in your own app, or connect an AI assistant through MCP. The examples run offline with fictional data. The workspace tools only read existing results.
+## Find customers with Pinggio
 
-## Try it in a minute
+| Goal | Where to start |
+| --- | --- |
+| Find your first customers | [Describe your product](https://pinggio.com/find-your-first-10-users) or enter its URL. Choose where to look and run a search. |
+| Catch new requests | [Choose a platform](https://pinggio.com/tools) and schedule a radar to watch for new conversations. |
+| Review a potential lead | Read the highlighted passage, open the original thread and check **Related posts** for context. |
+| Bring leads into your app | Read saved posts with the [TypeScript SDK](sdk/typescript/README.md) or export a [CSV with Python](examples/export_matches.py). |
+| Ask an AI assistant | Connect [MCP](mcp/README.md) and use the [lead review skill](skills/pinggio-lead-review/SKILL.md) to compare requests. |
 
-Clone the repository and run the brief with Node.js 22.15+. No account, key or package install is needed for this example.
+### Which conversation would you follow up on?
+
+Two authors mention a changelog. Only one is choosing a new tool. These fictional posts come from the [sample workspace](examples/workspace.json).
+
+| What the author wrote | What to do next |
+| --- | --- |
+| “Our renewal is in March. We need a changelog with private updates for beta users.” | They have a deadline and a requirement. Ask how they manage access for beta users today. |
+| “Our changelog link breaks on mobile. How do I fix the CSS?” | They need help with an existing page. Offer troubleshooting advice and leave them off the sales shortlist. |
+
+## Try Pinggio Radar locally
+
+Run the same comparison with Node.js 22.15+. This example works offline without a Pinggio account, API key or package install.
 
 ```sh
 git clone https://github.com/siopenany/pinggio-radar.git
 cd pinggio-radar
-node examples/brief.mjs
+node examples/brief.mjs --platform Reddit
 ```
 
-The first result shows why someone is considering a switch.
-
-```text
-Pinggio · fictional workspace
-5 posts · 4 scored · 1 unscored
-
-94  Reddit / Moving off our changelog tool
-    “We need a changelog with private updates for beta users.”
-    https://posts.example/reddit/41
-```
-
-Compare it with the other Reddit post using `node examples/brief.mjs --platform Reddit`. That author needs help fixing a link. Both mention a changelog, but only one describes a buying decision.
-
-Prefer Python? Run `python3 examples/export_matches.py --platform Reddit` with Python 3.11+ for CSV output. The [sample workspace](examples/workspace.json) includes zero scores, missing scores and a preview. The `.example` links are fictional.
-
-## Choose a starting point
-
-| I want to… | Start here |
-| --- | --- |
-| Build a lead inbox with typed results | [TypeScript SDK](sdk/typescript/README.md) |
-| Export conversations for research | [Python SDK](sdk/python/README.md) · [CSV example](examples/export_matches.py) |
-| Connect Codex, Claude Code or Cursor | [MCP setup](mcp/README.md) · [Client configs](mcp/config/) |
-| Ask an agent to review saved evidence | [Three agent skills](skills/README.md) |
-| Check a recorded scan and its cost | [Scan review](skills/pinggio-scan-review/SKILL.md) |
-| Build another integration | [OpenAPI](spec/openapi.json) · [MCP manifest](spec/mcp.json) |
-
-## Use an AI assistant
-
-Try all six MCP tools locally. The check starts a temporary stdio server, reads the sample and exits.
-
-```sh
-npm ci --ignore-scripts
-npm run mcp:check
-```
-
-Connect the [local sample or hosted workspace](mcp/README.md) to your assistant, then install a [skill](skills/README.md). Try this with the sample radar.
-
-> Use $pinggio-lead-review on Release notes. Who wants to switch tools? Quote the requirement, link the original and separate support requests.
-
-The agent can review saved posts, compare pain points and explain recorded scans. It cannot start a new scan, spend Pinggio credits or send a reply through these tools.
+The brief shows both posts with their saved scores, supporting quotes and fictional source links. For a CSV, run `python3 examples/export_matches.py --platform Reddit` with Python 3.11+. The [examples](examples/README.md) also cover a post without a score and a search with no results.
 
 ## Connect your workspace
 
-1. Create a read-only workspace key in [Pinggio → API & MCP](https://pinggio.com/#integrations/mcp).
-2. Use your secret manager to expose it as `PINGGIO_WORKSPACE_KEY` to the process that needs it. Keep the key out of source, chat and browser bundles.
-3. Pick one of the two SDKs below. Commands run from this repository. Both clients are available here as source.
+Sign in with an email code, GitHub or Google. Open [API & MCP](https://pinggio.com/#integrations/mcp) and use your existing workspace key or choose **Create key**. Leave scan access off for these clients. Use your secret manager to supply `PINGGIO_WORKSPACE_KEY` to the client process. Keep it out of source code and chat.
 
-### TypeScript and Node.js
+| Integration | What you can do |
+| --- | --- |
+| [TypeScript](sdk/typescript/README.md) · [Python](sdk/python/README.md) | Read radars, matches, insights, scan history and credit usage through seven REST endpoints. |
+| [MCP](mcp/README.md) · [Client configs](mcp/config/) | Give Codex, Claude Code or Cursor six read-only tools. Connect directly over HTTP or use the local stdio adapter. |
+| [Agent skills](skills/README.md) | [Review leads](skills/pinggio-lead-review/SKILL.md), [research customer needs](skills/pinggio-customer-research/SKILL.md) or [check a past scan](skills/pinggio-scan-review/SKILL.md). |
+| [OpenAPI](spec/openapi.json) · [MCP manifest](spec/mcp.json) | Build a client in another language or inspect the public interface. |
+
+<details>
+<summary><strong>TypeScript and Node.js</strong> · Read saved Reddit posts</summary>
+
+Install and build from the repository root. The `--live` flag selects your workspace.
 
 ```sh
 npm ci --ignore-scripts
@@ -81,11 +76,18 @@ import { Pinggio } from "@pinggio/radar";
 
 const client = Pinggio.fromEnv();
 const posts = await client.listMatches({ platform: "Reddit" });
-const scored = posts.filter(post => post.score !== undefined);
-console.log(scored.length, "scored posts");
+const quoted = posts.filter(
+  post => post.evidence && post.body?.includes(post.evidence)
+);
+console.log(quoted.length, "posts with a matching quote");
 ```
 
-### Python
+</details>
+
+<details>
+<summary><strong>Python</strong> · Export saved Reddit posts</summary>
+
+Install from the repository root. On Windows, use `.venv\Scripts\python.exe`.
 
 ```sh
 python3 -m venv .venv
@@ -98,16 +100,39 @@ from pinggio_radar import Pinggio
 
 client = Pinggio.from_env()
 posts = client.list_matches(platform="Reddit")
-scored = [post for post in posts if "score" in post]
-print(len(scored), "scored posts")
+quoted = [
+    p for p in posts
+    if p.get("evidence") and p["evidence"] in p.get("body", "")
+]
+print(len(quoted), "posts with a matching quote")
 ```
 
-On Windows, use `.venv\Scripts\python.exe`. For both SDKs, use the radar's `id` to filter by `monitor`. Preserve the original `key` to fetch a post. A score of `0` is a real result. An absent score means there is no score to report.
+</details>
 
-## What is included
+<details>
+<summary><strong>MCP and skills</strong> · Review the fictional workspace with an assistant</summary>
 
-Pinggio Radar is the open-source integration toolkit for the hosted Pinggio service. The SDKs cover seven read-only REST endpoints. MCP provides six tools. Scan history listing is available through REST.
+Run all six tools locally with fictional records.
 
-The [MIT license](LICENSE) covers the code and documentation here. The hosted application, data collection, scoring and billing services are outside this repository. Workspace access requires permission. Rights to third-party posts remain with their authors.
+```sh
+npm ci --ignore-scripts
+npm run mcp:check
+```
 
-[Examples](examples/README.md) · [Contributing and tests](CONTRIBUTING.md) · [Security](SECURITY.md) · [Report a bug](https://github.com/siopenany/pinggio-radar/issues)
+Connect the [sample MCP server](mcp/README.md), install the [lead review skill](skills/README.md) and try this prompt.
+
+> Use $pinggio-lead-review on Release notes. Who is considering a switch? Quote their requirements, link the original posts and list support questions separately.
+
+</details>
+
+## Credits and delivery
+
+**Reading saved results is free.** These SDKs and MCP tools cannot start scans, spend Pinggio credits or post replies.
+
+New Pinggio workspaces receive **50 credits once**. In the hosted workspace, each platform delivers posts independently. Original posts appear first, followed by AI scores and supporting quotes. Automatic scoring is included in the scan price. Scans with no new posts are free. See [current rates and the cost calculator](https://pinggio.com/#pricing).
+
+## Open source
+
+The [MIT license](LICENSE) covers the client code, skills, examples and documentation in this repository. Pinggio runs collection, scoring and billing as hosted services. Access to workspace data requires permission.
+
+[Contributing and tests](CONTRIBUTING.md) · [Report a bug](https://github.com/siopenany/pinggio-radar/issues) · [Security](SECURITY.md) · [Contact Pinggio](https://pinggio.com/contact)
